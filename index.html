@@ -1701,6 +1701,33 @@
       content: ""; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 44px;
     }
   }
+  /* ═══ مراقبة الطلبات (صفحة معزولة · owner+admin) — إضافيّ محض، صفر مساس بالقائم ═══ */
+  #page-orders .ord-bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 14px 16px; }
+  #page-orders .ord-pill { font-size: 13px; color: var(--text); font-weight: 600; }
+  #page-orders .ord-pill b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); margin-inline-start: 4px; }
+  #page-orders .ord-src { margin-inline-start: auto; font-size: 11.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; }
+  #page-orders .kpi { cursor: pointer; text-align: start; width: 100%; }
+  #page-orders .kpi[data-ordk="new"]::before { background: color-mix(in srgb, var(--amber) 80%, transparent); }
+  #page-orders .kpi[data-ordk="readyNoTrk"]::before { background: color-mix(in srgb, var(--info) 80%, transparent); }
+  #page-orders .kpi[data-ordk="readyStale"]::before { background: color-mix(in srgb, var(--danger) 80%, transparent); }
+  #page-orders .kpi[data-ordk="total"]::before { background: color-mix(in srgb, var(--gold) 80%, transparent); }
+  #page-orders .kpi[data-ordk="new"] .kpi-ic { color: var(--amber); }
+  #page-orders .kpi[data-ordk="readyNoTrk"] .kpi-ic { color: var(--info); }
+  #page-orders .kpi[data-ordk="readyStale"] .kpi-ic { color: var(--danger); }
+  #page-orders .kpi[data-ordk="total"] .kpi-ic { color: var(--gold-2); }
+  #page-orders .kpi:hover { border-color: var(--gold-2); }
+  #page-orders .kpi.on { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 30%, transparent); }
+  #page-orders .ord-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; }
+  #page-orders .ord-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #page-orders input.ord-search { flex: 1 1 220px; min-width: 180px; }
+  /* ٩ أعمدة: الجدول ينمو لعرضه الطبيعيّ و.twrap يمرّر أفقياً (نمط .upd-table) — بلا ضغط/تراكب على الجوال */
+  #page-orders .ord-table { width: auto; min-width: 100%; }
+  #page-orders .ord-table th, #page-orders .ord-table td { white-space: nowrap; }
+  /* رابط التتبع لدى الناقل (رقم ＋ رابط تبويب جديد) — ذهبيّ أكشن، ↗ أيقونة SVG لا إيموجي */
+  #page-orders .ord-trk-num { display: block; }
+  #page-orders .ord-trk-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--gold-2); text-decoration: none; }
+  #page-orders .ord-trk-link:hover { color: var(--gold); text-decoration: underline; }
+  #page-orders .ord-trk-link .ico { width: 12px; height: 12px; }
 </style>
 </head>
 <body>
@@ -1717,6 +1744,7 @@
     <nav class="side-nav" id="sidebar" aria-label="التنقّل الرئيسي">
       <button type="button" class="side-link active" aria-current="page" data-page="home" onclick="goPage('home')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></svg></span><span class="sl">الرئيسية</span></button>
       <button type="button" class="side-link" data-page="inventory" onclick="goPage('inventory')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/></svg></span><span class="sl">المخزون</span></button>
+      <button type="button" class="side-link" data-page="orders" onclick="goPage('orders')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="m9.5 14 2 2 3.5-4"/></svg></span><span class="sl">مراقبة الطلبات</span></button>
       <button type="button" class="side-link" data-page="sales" onclick="goPage('sales')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span class="sl">شاشة عرض المبيعات</span></button>
       <button type="button" class="side-link" data-page="db" onclick="goPage('db')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 19v-4h-4"/></svg></span><span class="sl">تحديث قاعدة البيانات</span></button>
       <button type="button" class="side-link" data-page="options" onclick="goPage('options')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 8 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H2a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 3.6 8a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H8a1.6 1.6 0 0 0 1-1.5V2a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V8a1.6 1.6 0 0 0 1.5 1H22a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></span><span class="sl">الخيارات</span></button>
@@ -2146,6 +2174,28 @@
     </div>
   </section>
 
+  <!-- ➕ مراقبة الطلبات (owner+admin · عرض فقط من مرآة zid_orders — صفحة معزولة) -->
+  <section class="page" id="page-orders">
+    <div class="page-head"><span class="ph-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="m9.5 14 2 2 3.5-4"/></svg></span><div class="ph-txt"><h2>مراقبة الطلبات</h2><p>طلبات زد مرآةً في القاعدة — للمتابعة والتجهيز (عرض فقط)</p></div></div>
+
+    <div class="card ord-bar" id="ordStatusBar"></div>
+
+    <div class="dash-kpis" id="ordKpis" role="group" aria-label="مؤشّرات الطلبات">
+      <button type="button" class="card kpi" data-ordk="new" aria-pressed="false" onclick="ordSetKpi('new')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/></svg></span><b id="ordK-new">—</b><span class="kpi-lbl">جديد غير مجهّز</span><span class="kpi-sub">حالة زد = New</span></button>
+      <button type="button" class="card kpi" data-ordk="readyNoTrk" aria-pressed="false" onclick="ordSetKpi('readyNoTrk')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span><b id="ordK-readyNoTrk">—</b><span class="kpi-lbl">جاهز بلا رقم تتبع</span><span class="kpi-sub">Ready · التتبع فارغ</span></button>
+      <button type="button" class="card kpi" data-ordk="readyStale" aria-pressed="false" onclick="ordSetKpi('readyStale')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></svg></span><b id="ordK-readyStale">—</b><span class="kpi-lbl">جاهز راكد</span><span class="kpi-sub" id="ordStaleSub">Ready · أقدم من ٣ أيام</span></button>
+      <button type="button" class="card kpi" data-ordk="total" aria-pressed="false" onclick="ordSetKpi('total')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><b id="ordK-total">—</b><span class="kpi-lbl">إجمالي النشطة</span><span class="kpi-sub">كل الصفوف</span></button>
+    </div>
+
+    <div class="card ord-tools">
+      <input type="search" class="ord-search" id="ordSearch" placeholder="بحث: رقم طلب · تتبع · مدينة" aria-label="بحث في الطلبات" oninput="onOrdSearch(this.value)">
+      <div class="ord-filters" id="ordStatusChips" role="tablist" aria-label="تصفية بحالة زد"></div>
+      <select class="sales-loc-sel" id="ordCarrierSel" aria-label="تصفية بالناقل" onchange="ordSetCarrier(this.value)"></select>
+    </div>
+
+    <div class="card"><div class="twrap" id="ordTbl"><div class="hint" style="padding:14px">افتح الصفحة لتحميل الطلبات…</div></div></div>
+  </section>
+
   </main>
 
   <footer>تم الإنجاز بواسطة بدر الجهني — 21 يوليو 2026</footer>
@@ -2212,7 +2262,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "d9b10b1";
+const APP_VERSION = "7fb0a2b";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2509,6 +2559,21 @@ db.sales = {
     }
     return out;
   },
+};
+// مراقبة الطلبات — قراءة فقط من مرآة zid_orders / zid_orders_sync_meta (مزامنة يدويّة بحساب ثانٍ). RLS: owner+admin فقط.
+// 🚫 لا نقرأ عمود raw إطلاقاً (يحوي بيانات عميل) — أعمدة صريحة بلا أسماء/جوالات.
+db.orders = {
+  async getAll() {
+    const out = [], page = 1000; let from = 0;
+    for (;;) {
+      const { data, error } = await sb.from("zid_orders")
+        .select("order_id,order_number,zid_status,shipment_status,carrier,tracking_number,order_total,customer_city,created_at_zid,updated_at_zid")
+        .order("created_at_zid", { ascending: true }).range(from, from + page - 1);   // الأقدم أولاً (الترتيب الافتراضيّ) ＋ تصفيح حدّ 1000/طلب
+      if (error) throw error; out.push(...(data || [])); if (!data || data.length < page) break; from += page;
+    }
+    return out;
+  },
+  async meta() { const { data, error } = await sb.from("zid_orders_sync_meta").select("last_sync_at,orders_count,note").eq("id", 1).maybeSingle(); if (error) throw error; return data || null; },
 };
 // تسجيل نشاط — غير حاجب (fire-and-forget): فشله لا يعطّل العملية إطلاقاً
 function logActivity(event_type, zid_sku, details) {
@@ -3062,6 +3127,7 @@ function applyRoleUI() {
     const pg = a.dataset.page;
     let show;
     if (pg === "sales") show = canSeeSales();
+    else if (pg === "orders") show = canSeeOrders();   // الطلبات: المالك والأدمن فقط
     else if (pg === "newuser") show = owner;
     else show = !mkt;                         // marketing لا يرى بقيّة الموقع
     a.style.display = show ? "" : "none";
@@ -3069,7 +3135,7 @@ function applyRoleUI() {
   // إن كان في صفحة صارت ممنوعة عليه، حوّله (marketing⇒المبيعات · admin/viewer خارج المبيعات ومستخدم جديد)
   const cur = document.querySelector(".page.active"), curId = cur ? cur.id.replace("page-", "") : "";
   if (mkt && curId !== "sales") goPage("sales");
-  else if (!owner && (curId === "newuser" || (curId === "sales" && !canSeeSales()))) goPage("home");
+  else if (!owner && (curId === "newuser" || (curId === "sales" && !canSeeSales()) || (curId === "orders" && !canSeeOrders()))) goPage("home");
   const rb = document.getElementById("roleBadge"); if (rb) rb.textContent = myRole ? ("👤 " + roleLabel(myRole)) : "";
   renderSideUser();   // الدور صار في قائمة المستخدم العلويّة — حدّثه فور تحميله
 }
@@ -3097,11 +3163,142 @@ function keepScroll(fn) { const restore = scrollMark(); try { return fn(); } fin
 
 // ===== تنقّل SPA بين الصفحات (أقسام تُظهر/تُخفى — الحالة مشتركة، لا فقدان لشيء) =====
 // خريطة الصفحة ⇄ hash للرابط (بقاء الصفحة عبر التحديث + رجوع/تقدم المتصفح + الإشارات المرجعية)
-const PAGE_HASH = { home: "home", inventory: "inventory", sales: "sales", db: "db-update", options: "options", newuser: "new-user" };
-const HASH_PAGE = { home: "home", inventory: "inventory", sales: "sales", "db-update": "db", options: "options", account: "inventory", "new-user": "newuser" };   // #account القديم ⇒ المخزون (روابط محفوظة)
+const PAGE_HASH = { home: "home", inventory: "inventory", sales: "sales", orders: "orders", db: "db-update", options: "options", newuser: "new-user" };
+const HASH_PAGE = { home: "home", inventory: "inventory", sales: "sales", orders: "orders", "db-update": "db", options: "options", account: "inventory", "new-user": "newuser" };   // #account القديم ⇒ المخزون (روابط محفوظة)
+// ═══ مراقبة الطلبات (صفحة معزولة · owner+admin) — عرض فقط من مرآة zid_orders · صفر مساس بأي منطق قائم ═══
+const READY_STALE_DAYS = 3;   // عتبة «جاهز راكد»: جاهز وعمره (created_at_zid) أقدم من N يوم — عتبة مقترحة قابلة للتعديل، ليست قاعدة قطعية
+const ORD_DAY_MS = 86400000;
+function canSeeOrders() { return myRole === "owner" || myRole === "admin"; }   // الطلبات: المالك والأدمن فقط (التسويق/المشاهد محجوبان — RLS يعيد 0 أيضاً)
+let ordRows = null, ordMeta = null;   // null قبل التحميل
+let ordKpiFilter = "", ordStatusFilter = "", ordCarrierFilter = "", ordSearchQ = "";
+function ordHasTrk(r) { return !!(r.tracking_number != null && String(r.tracking_number).trim() !== ""); }
+function ordAgeDays(r) { const t = Date.parse(r.created_at_zid); return Number.isFinite(t) ? (Date.now() - t) / ORD_DAY_MS : 0; }
+function ordDaysSince(r) {   // أيام منذ آخر تحديث (updated_at_zid وإلا created_at_zid) — بحساب العميل
+  const t = Date.parse(r.updated_at_zid || r.created_at_zid);
+  return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / ORD_DAY_MS)) : null;
+}
+function ordCarrierNorm(c) {   // تطبيع الناقل: (أرامكس|aramex)→aramex · (سمسا|smsa)→smsa · غيرها ""
+  const s = String(c || "").trim().toLowerCase();
+  if (/aramex|أرامكس|ارامكس/.test(s)) return "aramex";
+  if (/smsa|سمسا/.test(s)) return "smsa";
+  return "";
+}
+function ordTrackUrl(carrier, trk) {   // رابط التتبع لدى الناقل (أنماط موثّقة) — "" لناقل غير معروف ⇒ لا رابط مكسور
+  const n = ordCarrierNorm(carrier), e = encodeURIComponent(String(trk == null ? "" : trk));
+  if (n === "smsa") return "https://www.smsaexpress.com/ar/trackingdetails?tracknumbers%5B0%5D=" + e;
+  if (n === "aramex") return "https://www.aramex.com/us/en/track/results?mode=0&ShipmentNumber=" + e;
+  return "";
+}
+const ORD_PRED = {   // محسوبة من الصفوف فقط (لا حالة مخترعة)
+  new:        r => r.zid_status === "New",
+  readyNoTrk: r => r.zid_status === "Ready" && !ordHasTrk(r),
+  readyStale: r => r.zid_status === "Ready" && ordAgeDays(r) > READY_STALE_DAYS,
+  total:      () => true,
+};
+async function renderOrders() {
+  if (!canSeeOrders()) return;   // طبقة ثانية فوق RLS (الحاجز الفعليّ في القاعدة)
+  const host = document.getElementById("ordTbl"); if (!host) return;
+  const sub = document.getElementById("ordStaleSub"); if (sub) sub.textContent = `Ready · أقدم من ${READY_STALE_DAYS} أيام`;
+  const kw = document.getElementById("ordKpis");
+  if (!(dbOnline && sb)) {
+    ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none";
+    host.innerHTML = `<div class="hint" style="padding:14px">غير متصل بالقاعدة — مراقبة الطلبات غير متاحة.</div>`;
+    return;
+  }
+  host.innerHTML = `<div class="hint" style="padding:14px">جارٍ تحميل الطلبات…</div>`;
+  try {
+    const [rows, meta] = await Promise.all([db.orders.getAll(), db.orders.meta()]);
+    ordRows = rows; ordMeta = meta;
+  } catch (e) {
+    ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none";
+    host.innerHTML = `<div class="hint" style="padding:14px">تعذّر تحميل الطلبات: ${esc(e && e.message ? e.message : String(e))}</div>`;
+    return;
+  }
+  if (kw) kw.style.display = "";
+  renderOrdStatus(); renderOrdKPIs(); renderOrdFilters(); renderOrdTable();
+}
+function renderOrdStatus() {
+  const el = document.getElementById("ordStatusBar"); if (!el) return;
+  const last = ordMeta && ordMeta.last_sync_at ? relTime(ordMeta.last_sync_at) : "—";
+  const cnt = ordMeta && ordMeta.orders_count != null ? ordMeta.orders_count : (ordRows ? ordRows.length : 0);
+  el.innerHTML =
+    `<span class="ord-pill">آخر مزامنة:<b><bdi>${esc(last)}</bdi></b></span>` +
+    `<span class="ord-pill">عدد الطلبات:<b><bdi>${esc(String(cnt))}</bdi></b></span>` +
+    `<span class="ord-src">المصدر: مزامنة يدوية</span>`;
+}
+function renderOrdKPIs() {
+  const rows = ordRows || [];
+  const set = (k) => { const b = document.getElementById("ordK-" + k); if (b) b.innerHTML = "<bdi>" + esc(String(rows.filter(ORD_PRED[k]).length)) + "</bdi>"; };
+  set("new"); set("readyNoTrk"); set("readyStale"); set("total");
+  document.querySelectorAll("#ordKpis .kpi").forEach(b => {
+    const on = b.dataset.ordk === ordKpiFilter && ordKpiFilter !== "";
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+function renderOrdFilters() {
+  const rows = ordRows || [];
+  const chips = document.getElementById("ordStatusChips");
+  if (chips) {
+    const statuses = [...new Set(rows.map(r => r.zid_status).filter(Boolean))].sort();
+    chips.innerHTML = [["", "كل الحالات"], ...statuses.map(s => [s, s])].map(([v, l]) => {
+      const on = ordStatusFilter === v;
+      return `<button type="button" class="exp-chip${on ? " on" : ""}" role="tab" aria-selected="${on}" onclick="ordSetStatus('${esc(String(v)).replace(/'/g, "")}')">${esc(String(l))}</button>`;
+    }).join("");
+  }
+  const sel = document.getElementById("ordCarrierSel");
+  if (sel) {
+    const carriers = [...new Set(rows.map(r => r.carrier).filter(Boolean))].sort();
+    sel.innerHTML = `<option value="">كل النواقل</option>` + carriers.map(c => `<option value="${esc(String(c))}"${ordCarrierFilter === c ? " selected" : ""}>${esc(String(c))}</option>`).join("");
+  }
+}
+function ordVisible() {
+  let rows = (ordRows || []).slice();   // مرتّبة أصلاً الأقدم أولاً من القاعدة
+  if (ordKpiFilter && ORD_PRED[ordKpiFilter]) rows = rows.filter(ORD_PRED[ordKpiFilter]);
+  if (ordStatusFilter) rows = rows.filter(r => (r.zid_status || "") === ordStatusFilter);
+  if (ordCarrierFilter) rows = rows.filter(r => (r.carrier || "") === ordCarrierFilter);
+  if (ordSearchQ) rows = rows.filter(r => normText([r.order_number, r.tracking_number, r.customer_city].join(" ")).includes(ordSearchQ));
+  return rows;
+}
+function renderOrdTable() {
+  const host = document.getElementById("ordTbl"); if (!host || !ordRows) return;   // رسالة التحميل/الخطأ تُترك كما هي
+  const rows = ordVisible();
+  if (!rows.length) { host.innerHTML = `<div class="hint" style="padding:14px">لا طلبات مطابقة للفلاتر.</div>`; return; }
+  const body = rows.map(r => {
+    let trk;   // رقم فارغ ⇒ «—» · ناقل معروف ⇒ رقم ＋ رابط «تتبع لدى الناقل» (تبويب جديد) · ناقل غير معروف ⇒ الرقم نصّاً بلا رابط
+    if (!ordHasTrk(r)) { trk = "—"; }
+    else {
+      const num = esc(String(r.tracking_number)), url = ordTrackUrl(r.carrier, r.tracking_number);
+      trk = url
+        ? `<span class="ord-trk-num mono" dir="ltr">${num}</span><a class="ord-trk-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">تتبع لدى الناقل <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/></svg></a>`
+        : `<span class="mono" dir="ltr">${num}</span>`;
+    }
+    const days = ordDaysSince(r);
+    const dt = r.created_at_zid ? esc(riyadhDateTime(r.created_at_zid)) : "—";
+    const val = (r.order_total != null && r.order_total !== "") ? esc(String(r.order_total)) : "—";
+    return `<tr>
+      <td class="mono" dir="ltr">${esc(String(r.order_number != null ? r.order_number : (r.order_id != null ? r.order_id : "—")))}</td>
+      <td dir="ltr">${dt}</td>
+      <td>${esc(r.customer_city || "—")}</td>
+      <td>${esc(r.zid_status || "—")}</td>
+      <td>${esc(r.shipment_status || "—")}</td>
+      <td>${esc(r.carrier || "—")}</td>
+      <td class="ord-trk-cell">${trk}</td>
+      <td><bdi>${days == null ? "—" : esc(String(days))}</bdi></td>
+      <td class="mono" dir="ltr">${val}</td>
+    </tr>`;
+  }).join("");
+  host.innerHTML = `<table class="audit-table ord-table" aria-label="جدول الطلبات"><thead><tr>` +
+    `<th>رقم الطلب</th><th>التاريخ</th><th>المدينة</th><th>حالة زد</th><th>حالة الشحنة</th><th>الناقل</th><th>رقم التتبع</th><th>أيام منذ آخر تحديث</th><th>القيمة</th>` +
+    `</tr></thead><tbody>${body}</tbody></table>`;
+}
+function ordSetKpi(k) { ordKpiFilter = (ordKpiFilter === k ? "" : k); renderOrdKPIs(); renderOrdTable(); }
+function ordSetStatus(v) { ordStatusFilter = v || ""; renderOrdFilters(); renderOrdTable(); }
+function ordSetCarrier(v) { ordCarrierFilter = v || ""; renderOrdTable(); }
+function onOrdSearch(v) { ordSearchQ = normText(v || ""); renderOrdTable(); }
 function goPage(id, fromHash) {
   if (id === "newuser" && !isOwner()) { if (!fromHash) showToast("🔒 صفحة إنشاء المستخدمين للمالك فقط."); return; }   // حماية إضافية (الرابط مخفي أصلاً)
   if (id === "sales" && !canSeeSales()) { if (!fromHash) showToast("🔒 شاشة عرض المبيعات لغير المصرّح."); return; }   // admin/viewer محجوبان (RLS يعيد 0 أيضاً)
+  if (id === "orders" && !canSeeOrders()) { if (!fromHash) showToast("🔒 مراقبة الطلبات للمالك والأدمن."); return; }   // marketing/viewer محجوبان (RLS يعيد 0 أيضاً)
   if (myRole === "marketing" && id !== "sales") { return goPage("sales", fromHash); }   // تسويق: شاشة المبيعات فقط
   const cur = document.querySelector(".page.active");
   const changed = !cur || cur.id !== "page-" + id;   // هل تغيّرت الصفحة فعلاً؟ (يحكم التمرير للأعلى في آخر الدالّة)
@@ -3115,6 +3312,7 @@ function goPage(id, fromHash) {
   if (id === "db") { renderInvCards(); renderBranchCards(); }
   if (id === "inventory") { renderInventoryPage(); renderActivityTable(); fillUploadStatus(); }
   if (id === "sales" && typeof renderSalesPage === "function") renderSalesPage();
+  if (id === "orders" && typeof renderOrders === "function") renderOrders();   // مراقبة الطلبات (owner+admin)
   if (id === "options" && typeof renderOffsetsList === "function") renderOffsetsList();
   if (id === "newuser" && typeof renderAudit === "function") renderAudit();   // سجلّ التدقيق (owner فقط)
   if (id === "newuser" && typeof renderUsers === "function") renderUsers();   // المستخدمون الحاليون (owner فقط)
@@ -3131,6 +3329,7 @@ function goPage(id, fromHash) {
 function routeFromHash() {
   let id = HASH_PAGE[location.hash.replace(/^#/, "").toLowerCase()] || "home";
   if (id === "newuser" && !isOwner()) id = "home";
+  if (id === "orders" && !canSeeOrders()) id = "home";   // #orders محفوظ لغير المصرّح ⇒ الرئيسية صامتاً
   goPage(id, true);
 }
 function onHashChange() { routeFromHash(); }
