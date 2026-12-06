@@ -2184,7 +2184,7 @@
       <button type="button" class="card kpi" data-ordk="new" aria-pressed="false" onclick="ordSetKpi('new')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/></svg></span><b id="ordK-new">—</b><span class="kpi-lbl">جديد غير مجهّز</span><span class="kpi-sub">حالة زد = New</span></button>
       <button type="button" class="card kpi" data-ordk="readyNoTrk" aria-pressed="false" onclick="ordSetKpi('readyNoTrk')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span><b id="ordK-readyNoTrk">—</b><span class="kpi-lbl">جاهز بلا رقم تتبع</span><span class="kpi-sub">Ready · التتبع فارغ</span></button>
       <button type="button" class="card kpi" data-ordk="readyStale" aria-pressed="false" onclick="ordSetKpi('readyStale')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></svg></span><b id="ordK-readyStale">—</b><span class="kpi-lbl">جاهز راكد</span><span class="kpi-sub" id="ordStaleSub">Ready · أقدم من ٣ أيام</span></button>
-      <button type="button" class="card kpi" data-ordk="total" aria-pressed="false" onclick="ordSetKpi('total')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><b id="ordK-total">—</b><span class="kpi-lbl">إجمالي النشطة</span><span class="kpi-sub">كل الصفوف</span></button>
+      <button type="button" class="card kpi" data-ordk="total" aria-pressed="false" onclick="ordSetKpi('total')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><b id="ordK-total">—</b><span class="kpi-lbl">إجمالي النشطة</span><span class="kpi-sub">ليست مسلّمة/مرتجعة</span></button>
     </div>
 
     <div class="card ord-tools">
@@ -2262,7 +2262,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "7fb0a2b";
+const APP_VERSION = "63ba30c";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3170,7 +3170,7 @@ const READY_STALE_DAYS = 3;   // عتبة «جاهز راكد»: جاهز وعم
 const ORD_DAY_MS = 86400000;
 function canSeeOrders() { return myRole === "owner" || myRole === "admin"; }   // الطلبات: المالك والأدمن فقط (التسويق/المشاهد محجوبان — RLS يعيد 0 أيضاً)
 let ordRows = null, ordMeta = null;   // null قبل التحميل
-let ordKpiFilter = "", ordStatusFilter = "", ordCarrierFilter = "", ordSearchQ = "";
+let ordKpiFilter = "", ordStatusFilter = "__active__", ordCarrierFilter = "", ordSearchQ = "";   // الافتراضي: النشطة (يخفي المسلّم/المرتجع)
 function ordHasTrk(r) { return !!(r.tracking_number != null && String(r.tracking_number).trim() !== ""); }
 function ordAgeDays(r) { const t = Date.parse(r.created_at_zid); return Number.isFinite(t) ? (Date.now() - t) / ORD_DAY_MS : 0; }
 function ordDaysSince(r) {   // أيام منذ آخر تحديث (updated_at_zid وإلا created_at_zid) — بحساب العميل
@@ -3189,11 +3189,13 @@ function ordTrackUrl(carrier, trk) {   // رابط التتبع لدى النا�
   if (n === "aramex") return "https://www.aramex.com/us/en/track/results?mode=0&ShipmentNumber=" + e;
   return "";
 }
-const ORD_PRED = {   // محسوبة من الصفوف فقط (لا حالة مخترعة)
-  new:        r => r.zid_status === "New",
-  readyNoTrk: r => r.zid_status === "Ready" && !ordHasTrk(r),
-  readyStale: r => r.zid_status === "Ready" && ordAgeDays(r) > READY_STALE_DAYS,
-  total:      () => true,
+function ordStatusNorm(r) { return String(r.zid_status == null ? "" : r.zid_status).trim().toLowerCase(); }   // القيم الحقيقيّة حروف صغيرة: new/ready/indelivery/delivered/reverse_in_progress/reversed
+function ordIsActive(r) { const s = ordStatusNorm(r); return s !== "delivered" && s !== "reversed"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة
+const ORD_PRED = {   // محسوبة من الصفوف فقط (lowercased · لا حالة مخترعة)
+  new:        r => ordStatusNorm(r) === "new",
+  readyNoTrk: r => ordStatusNorm(r) === "ready" && !ordHasTrk(r),
+  readyStale: r => ordStatusNorm(r) === "ready" && ordAgeDays(r) > READY_STALE_DAYS,
+  total:      ordIsActive,   // «إجمالي النشطة» = الصفوف النشطة فقط
 };
 async function renderOrders() {
   if (!canSeeOrders()) return;   // طبقة ثانية فوق RLS (الحاجز الفعليّ في القاعدة)
@@ -3239,8 +3241,8 @@ function renderOrdFilters() {
   const rows = ordRows || [];
   const chips = document.getElementById("ordStatusChips");
   if (chips) {
-    const statuses = [...new Set(rows.map(r => r.zid_status).filter(Boolean))].sort();
-    chips.innerHTML = [["", "كل الحالات"], ...statuses.map(s => [s, s])].map(([v, l]) => {
+    const statuses = [...new Set(rows.map(r => ordStatusNorm(r)).filter(Boolean))].sort();   // lowercased · «النشطة» افتراضاً ثمّ «كل الحالات» ثمّ الحالات الفعليّة
+    chips.innerHTML = [["__active__", "النشطة"], ["", "كل الحالات"], ...statuses.map(s => [s, s])].map(([v, l]) => {
       const on = ordStatusFilter === v;
       return `<button type="button" class="exp-chip${on ? " on" : ""}" role="tab" aria-selected="${on}" onclick="ordSetStatus('${esc(String(v)).replace(/'/g, "")}')">${esc(String(l))}</button>`;
     }).join("");
@@ -3254,7 +3256,8 @@ function renderOrdFilters() {
 function ordVisible() {
   let rows = (ordRows || []).slice();   // مرتّبة أصلاً الأقدم أولاً من القاعدة
   if (ordKpiFilter && ORD_PRED[ordKpiFilter]) rows = rows.filter(ORD_PRED[ordKpiFilter]);
-  if (ordStatusFilter) rows = rows.filter(r => (r.zid_status || "") === ordStatusFilter);
+  if (ordStatusFilter === "__active__") rows = rows.filter(ordIsActive);              // النشطة: يخفي المسلّم/المرتجع
+  else if (ordStatusFilter) rows = rows.filter(r => ordStatusNorm(r) === ordStatusFilter);   // حالة بعينها (lowercased) · "" = كل الحالات
   if (ordCarrierFilter) rows = rows.filter(r => (r.carrier || "") === ordCarrierFilter);
   if (ordSearchQ) rows = rows.filter(r => normText([r.order_number, r.tracking_number, r.customer_city].join(" ")).includes(ordSearchQ));
   return rows;
