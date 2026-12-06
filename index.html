@@ -1728,6 +1728,25 @@
   #page-orders .ord-trk-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--gold-2); text-decoration: none; }
   #page-orders .ord-trk-link:hover { color: var(--gold); text-decoration: underline; }
   #page-orders .ord-trk-link .ico { width: 12px; height: 12px; }
+  /* خريطة الشحنات (Leaflet · معزولة على هذا القسم) */
+  #page-orders .ord-map-card { padding: 14px 16px; }
+  #page-orders .ord-map-note { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  #page-orders .ord-map-note b { color: var(--text); }
+  #page-orders .ord-map-note .ico { width: 16px; height: 16px; color: var(--gold-2); flex-shrink: 0; }
+  #page-orders .ord-mapfilters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  #page-orders .ord-cat-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-inline-start: 5px; vertical-align: middle; }
+  #page-orders .ord-map { height: 440px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+  @media (max-width: 860px) { #page-orders .ord-map { height: 320px; } }
+  #page-orders .ord-nocoords { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.9; }
+  #page-orders .ord-nocoords .ord-nc-lbl { color: var(--amber); font-weight: 700; margin-inline-end: 4px; }
+  #page-orders .ord-city-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); }
+  #page-orders .ord-city-note .ord-city-active b { color: var(--gold-2); }
+  #page-orders .leaflet-container { background: #0b1020; font-family: var(--sans); }
+  #page-orders .leaflet-container .leaflet-control-attribution { background: rgba(10,16,26,.7); color: var(--muted); }
+  #page-orders .leaflet-container .leaflet-control-attribution a { color: var(--gold-2); }
+  #page-orders .ord-map-count { background: rgba(10,16,26,.82); border: 1px solid var(--border-strong); color: var(--text); border-radius: 6px; font-size: 11px; font-weight: 700; padding: 1px 6px; white-space: nowrap; box-shadow: none; }
+  #page-orders .ord-map-count.leaflet-tooltip-top::before, #page-orders .ord-map-count.leaflet-tooltip-bottom::before, #page-orders .ord-map-count.leaflet-tooltip-left::before, #page-orders .ord-map-count.leaflet-tooltip-right::before { display: none; }
+  #page-orders .ord-origin-lbl { border-color: var(--gold); color: var(--gold-2); font-weight: 800; }
 </style>
 </head>
 <body>
@@ -2187,10 +2206,17 @@
       <button type="button" class="card kpi" data-ordk="total" aria-pressed="false" onclick="ordSetKpi('total')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><b id="ordK-total">—</b><span class="kpi-lbl">إجمالي النشطة</span><span class="kpi-sub">ليست مسلّمة/مرتجعة</span></button>
     </div>
 
+    <div class="card ord-map-card">
+      <div class="ord-map-note"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> <b>خريطة الشحنات</b> — الألوان حسب حالة زد (ليست تتبُّع الناقل اللحظيّ) · مركز الإرسال: المدينة المنورة.</div>
+      <div class="ord-mapfilters" id="ordMapFilters" role="tablist" aria-label="تصفية بحالة زد (الخريطة والجدول)"></div>
+      <div class="ord-map" id="ordMap" role="application" aria-label="خريطة وجهات الشحنات من المدينة المنورة"></div>
+      <div class="ord-nocoords" id="ordNoCoords" style="display:none"></div>
+    </div>
+
     <div class="card ord-tools">
       <input type="search" class="ord-search" id="ordSearch" placeholder="بحث: رقم طلب · تتبع · مدينة" aria-label="بحث في الطلبات" oninput="onOrdSearch(this.value)">
-      <div class="ord-filters" id="ordStatusChips" role="tablist" aria-label="تصفية بحالة زد"></div>
       <select class="sales-loc-sel" id="ordCarrierSel" aria-label="تصفية بالناقل" onchange="ordSetCarrier(this.value)"></select>
+      <span id="ordCityNote" class="ord-city-note" style="display:none"></span>
     </div>
 
     <div class="card"><div class="twrap" id="ordTbl"><div class="hint" style="padding:14px">افتح الصفحة لتحميل الطلبات…</div></div></div>
@@ -2262,7 +2288,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "5dea85e";
+const APP_VERSION = "05ddd0d";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3197,13 +3223,70 @@ const ORD_PRED = {   // محسوبة من الصفوف فقط (lowercased · ل�
   readyStale: r => ordStatusNorm(r) === "ready" && ordAgeDays(r) > READY_STALE_DAYS,
   total:      ordIsActive,   // «إجمالي النشطة» = الصفوف النشطة فقط
 };
+// ── خريطة الشحنات (Leaflet · lazy · معزولة على هذا القسم · اتجاه لا مسار GPS لحظيّ) ──
+let ordCityFilter = "";                  // تصفية الجدول على مدينة (من ضغط الخريطة)
+let ordMap = null, ordMapLayer = null;   // مثيل Leaflet ＋ طبقة تُمحى وتُعاد كل رسم
+let _leafletP = null;
+const ORD_ORIGIN = [24.4710, 39.6111];   // مركز الإرسال الثابت: المدينة المنورة
+// ألوان الحالة على الخريطة — أسطورة بيانات صريحة (بطلب المستخدم: new→أحمر · ready→برتقالي · indelivery→أخضر · delivered→رمادي · reversed/reverse_in_progress→بنفسجي)؛ ألوان بيانات لا توكنات واجهة
+const ORD_STATUS_COLOR = { new: "#FF6B6B", ready: "#F3A43C", indelivery: "#36C98D", delivered: "#8C9CBE", reversed: "#A86CE0", reverse_in_progress: "#A86CE0" };
+function ordStatusColor(s) { return ORD_STATUS_COLOR[s] || "#8C9CBE"; }
+const ORD_MAP_CATS = [   // شريط تصنيفات الخريطة (يقود الخريطة والجدول معاً)
+  { k: "__active__", label: "النشطة" }, { k: "", label: "الكل" },
+  { k: "new", label: "جديد", color: "#FF6B6B" }, { k: "ready", label: "جاهز", color: "#F3A43C" },
+  { k: "indelivery", label: "قيد التوصيل", color: "#36C98D" }, { k: "delivered", label: "مسلّم", color: "#8C9CBE" },
+  { k: "__reverse__", label: "مرتجع", color: "#A86CE0" },
+];
+function ordCatCount(k, rows) {
+  if (k === "") return rows.length;
+  if (k === "__active__") return rows.filter(ordIsActive).length;
+  if (k === "__reverse__") return rows.filter(r => { const s = ordStatusNorm(r); return s === "reversed" || s === "reverse_in_progress"; }).length;
+  return rows.filter(r => ordStatusNorm(r) === k).length;
+}
+// جدول مدن سعوديّة → إحداثيات. مدينة غير معروفة: 🚫 لا تُرسم (تظهر في «بلا إحداثيات») — صدق لا تخمين موقع.
+const SA_CITY_COORDS = {
+  "الرياض":[24.7136,46.6753],"جدة":[21.4858,39.1925],"مكة":[21.3891,39.8579],"المدينة المنورة":[24.4710,39.6111],
+  "الدمام":[26.4207,50.0888],"الخبر":[26.2794,50.2083],"الظهران":[26.2361,50.0393],"الأحساء":[25.3833,49.5867],
+  "القطيف":[26.5196,49.9961],"الجبيل":[27.0174,49.6225],"الطائف":[21.2703,40.4158],"بريدة":[26.3260,43.9750],
+  "عنيزة":[26.0843,43.9935],"الرس":[25.8693,43.4973],"حائل":[27.5114,41.7208],"تبوك":[28.3838,36.5550],
+  "أبها":[18.2164,42.5053],"خميس مشيط":[18.3000,42.7333],"جازان":[16.8894,42.5706],"نجران":[17.4933,44.1277],
+  "الباحة":[20.0129,41.4677],"بلجرشي":[19.8597,41.5600],"عرعر":[30.9753,41.0381],"سكاكا":[29.9697,40.2064],
+  "القريات":[31.3324,37.3428],"دومة الجندل":[29.8117,39.8686],"طريف":[31.6725,38.6637],"ينبع":[24.0890,38.0618],
+  "أملج":[25.0310,37.2680],"رابغ":[22.7986,39.0349],"محايل":[18.5470,42.0590],"بيشة":[20.0000,42.6000],
+  "القنفذة":[19.1264,41.0789],"الليث":[20.1500,40.2667],"صبيا":[17.1494,42.6256],"أبو عريش":[16.9690,42.8320],
+  "نماص":[19.1500,42.1200],"الخرج":[24.1554,47.3346],"الزلفي":[26.3010,44.8156],"الدوادمي":[24.5070,44.3920],
+  "عفيف":[23.9070,42.9170],"وادي الدواسر":[20.4700,44.7900],"شرورة":[17.4833,47.1167],"حفر الباطن":[28.4342,45.9636],
+  "رأس تنورة":[26.6440,50.1570],
+};
+const SA_CITY_ALIAS = { "المدينة":"المدينة المنورة","المدينه":"المدينة المنورة","مكة المكرمة":"مكة","مكه":"مكة","جيزان":"جازان","الهفوف":"الأحساء","المبرز":"الأحساء","جده":"جدة" };
+function ordCityCoords(name) {
+  const n = String(name == null ? "" : name).trim(); if (!n) return null;
+  if (SA_CITY_COORDS[n]) return SA_CITY_COORDS[n];
+  const a = SA_CITY_ALIAS[n]; return (a && SA_CITY_COORDS[a]) ? SA_CITY_COORDS[a] : null;
+}
+function ordCurve(a, b, bend) {   // Bézier تربيعيّ (منحنٍ) — نقطة تحكّم بإزاحة عموديّة عن المنتصف
+  const mlat = (a[0]+b[0])/2, mlng = (a[1]+b[1])/2, dlat = b[0]-a[0], dlng = b[1]-a[1];
+  const clat = mlat - dlng*bend, clng = mlng + dlat*bend, pts = []; const N = 24;
+  for (let t = 0; t <= N; t++) { const u = t/N, uu = 1-u; pts.push([uu*uu*a[0]+2*uu*u*clat+u*u*b[0], uu*uu*a[1]+2*uu*u*clng+u*u*b[1]]); }
+  return pts;
+}
+function loadLeaflet() {   // تحميل كسول لأوّل مكتبة خارجية — عند فتح صفحة الطلبات فقط
+  if (window.L) return Promise.resolve();
+  if (_leafletP) return _leafletP;
+  _leafletP = new Promise((resolve, reject) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+    const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    js.onload = () => resolve(); js.onerror = () => { _leafletP = null; reject(new Error("leaflet")); }; document.head.appendChild(js);
+  });
+  return _leafletP;
+}
 async function renderOrders() {
   if (!canSeeOrders()) return;   // طبقة ثانية فوق RLS (الحاجز الفعليّ في القاعدة)
   const host = document.getElementById("ordTbl"); if (!host) return;
   const sub = document.getElementById("ordStaleSub"); if (sub) sub.textContent = `Ready · أقدم من ${READY_STALE_DAYS} أيام`;
   const kw = document.getElementById("ordKpis");
   if (!(dbOnline && sb)) {
-    ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none";
+    ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none"; ordResetMapUI("غير متصل بالقاعدة — الخريطة غير متاحة."); renderOrdCityNote();
     host.innerHTML = `<div class="hint" style="padding:14px">غير متصل بالقاعدة — مراقبة الطلبات غير متاحة.</div>`;
     return;
   }
@@ -3212,12 +3295,12 @@ async function renderOrders() {
     const [rows, meta] = await Promise.all([db.orders.getAll(), db.orders.meta()]);
     ordRows = rows; ordMeta = meta;
   } catch (e) {
-    ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none";
+    ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none"; ordResetMapUI("تعذّر تحميل الطلبات — الخريطة غير متاحة."); renderOrdCityNote();
     host.innerHTML = `<div class="hint" style="padding:14px">تعذّر تحميل الطلبات: ${esc(e && e.message ? e.message : String(e))}</div>`;
     return;
   }
   if (kw) kw.style.display = "";
-  renderOrdStatus(); renderOrdKPIs(); renderOrdFilters(); renderOrdTable();
+  renderOrdStatus(); renderOrdKPIs(); renderOrdFilters(); renderOrdMapFilters(); renderOrdTable(); renderOrdCityNote(); renderOrdMap();
 }
 function renderOrdStatus() {
   const el = document.getElementById("ordStatusBar"); if (!el) return;
@@ -3242,29 +3325,36 @@ function renderOrdKPIs() {
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
   });
 }
-function renderOrdFilters() {
+function renderOrdFilters() {   // منتقي الناقل فقط (شريط الحالة صار شريط الخريطة الملوّن #ordMapFilters)
   const rows = ordRows || [];
-  const chips = document.getElementById("ordStatusChips");
-  if (chips) {
-    const statuses = [...new Set(rows.map(r => ordStatusNorm(r)).filter(Boolean))].sort();   // lowercased · «النشطة» افتراضاً ثمّ «كل الحالات» ثمّ الحالات الفعليّة
-    chips.innerHTML = [["__active__", "النشطة"], ["", "كل الحالات"], ...statuses.map(s => [s, s])].map(([v, l]) => {
-      const on = ordStatusFilter === v;
-      return `<button type="button" class="exp-chip${on ? " on" : ""}" role="tab" aria-selected="${on}" onclick="ordSetStatus('${esc(String(v)).replace(/'/g, "")}')">${esc(String(l))}</button>`;
-    }).join("");
-  }
   const sel = document.getElementById("ordCarrierSel");
   if (sel) {
     const carriers = [...new Set(rows.map(r => r.carrier).filter(Boolean))].sort();
     sel.innerHTML = `<option value="">كل النواقل</option>` + carriers.map(c => `<option value="${esc(String(c))}"${ordCarrierFilter === c ? " selected" : ""}>${esc(String(c))}</option>`).join("");
   }
 }
-function ordVisible() {
+function renderOrdMapFilters() {   // شريط تصنيفات ملوّن (أسطورة ＋ فلتر بعدد) — يقود الخريطة والجدول معاً
+  const host = document.getElementById("ordMapFilters"); if (!host) return;
+  const rows = ordRows || [];
+  host.innerHTML = ORD_MAP_CATS.map(c => {
+    const on = ordStatusFilter === c.k;
+    const dot = c.color ? `<span class="ord-cat-dot" style="background:${c.color}"></span>` : "";
+    return `<button type="button" class="exp-chip${on ? " on" : ""}" role="tab" aria-selected="${on}" onclick="ordSetStatus('${c.k}')">${esc(c.label)} <bdi>(${ordCatCount(c.k, rows)})</bdi>${dot}</button>`;
+  }).join("");
+}
+function ordBaseRows() {   // status+kpi+carrier+search (بلا تصفية المدينة) — مشترك بين الخريطة والجدول
   let rows = (ordRows || []).slice();   // مرتّبة أصلاً الأقدم أولاً من القاعدة
   if (ordKpiFilter && ORD_PRED[ordKpiFilter]) rows = rows.filter(ORD_PRED[ordKpiFilter]);
   if (ordStatusFilter === "__active__") rows = rows.filter(ordIsActive);              // النشطة: يخفي المسلّم/المرتجع
+  else if (ordStatusFilter === "__reverse__") rows = rows.filter(r => { const s = ordStatusNorm(r); return s === "reversed" || s === "reverse_in_progress"; });
   else if (ordStatusFilter) rows = rows.filter(r => ordStatusNorm(r) === ordStatusFilter);   // حالة بعينها (lowercased) · "" = كل الحالات
   if (ordCarrierFilter) rows = rows.filter(r => (r.carrier || "") === ordCarrierFilter);
   if (ordSearchQ) rows = rows.filter(r => normText([r.order_number, r.tracking_number, r.customer_city].join(" ")).includes(ordSearchQ));
+  return rows;
+}
+function ordVisible() {   // جدول = base ＋ تصفية المدينة (من الخريطة)
+  let rows = ordBaseRows();
+  if (ordCityFilter) rows = rows.filter(r => String(r.customer_city || "").trim() === ordCityFilter);
   return rows;
 }
 function renderOrdTable() {
@@ -3299,10 +3389,64 @@ function renderOrdTable() {
     `<th>رقم الطلب</th><th>التاريخ</th><th>المدينة</th><th>حالة زد</th><th>حالة الشحنة</th><th>الناقل</th><th>رقم التتبع</th><th>أيام منذ آخر تحديث</th><th>القيمة</th>` +
     `</tr></thead><tbody>${body}</tbody></table>`;
 }
-function ordSetKpi(k) { ordKpiFilter = (ordKpiFilter === k ? "" : k); renderOrdKPIs(); renderOrdTable(); }
-function ordSetStatus(v) { ordStatusFilter = v || ""; renderOrdFilters(); renderOrdTable(); }
-function ordSetCarrier(v) { ordCarrierFilter = v || ""; renderOrdTable(); }
-function onOrdSearch(v) { ordSearchQ = normText(v || ""); renderOrdTable(); }
+function ordSetKpi(k) { ordKpiFilter = (ordKpiFilter === k ? "" : k); renderOrdKPIs(); renderOrdTable(); renderOrdMap(); }
+function ordSetStatus(v) { ordStatusFilter = v || ""; renderOrdMapFilters(); renderOrdTable(); renderOrdMap(); }
+function ordSetCarrier(v) { ordCarrierFilter = v || ""; renderOrdTable(); renderOrdMap(); }
+function onOrdSearch(v) { ordSearchQ = normText(v || ""); renderOrdTable(); renderOrdMap(); }
+function renderOrdCityNote() {
+  const el = document.getElementById("ordCityNote"); if (!el) return;
+  if (ordCityFilter) { el.innerHTML = `<span class="ord-city-active">مدينة الخريطة: <b><bdi>${esc(ordCityFilter)}</bdi></b></span> <button type="button" class="exp-chip" onclick="ordClearCity()">مسح ✕</button>`; el.style.display = ""; }
+  else { el.innerHTML = ""; el.style.display = "none"; }
+}
+function ordClearCity() { ordCityFilter = ""; renderOrdTable(); renderOrdCityNote(); }
+function ordMapPickCity(name) { ordCityFilter = (ordCityFilter === name ? "" : name); renderOrdTable(); renderOrdCityNote(); }
+function ordResetMapUI(msg) {   // عدم الاتصال/الخطأ/الفراغ — رسالة لا خريطة (لا بيانات ملفّقة)
+  const mf = document.getElementById("ordMapFilters"); if (mf) mf.innerHTML = "";
+  const nc = document.getElementById("ordNoCoords"); if (nc) { nc.innerHTML = ""; nc.style.display = "none"; }
+  const mh = document.getElementById("ordMap"); if (mh) { if (ordMap) { try { ordMap.remove(); } catch (e) {} ordMap = null; ordMapLayer = null; } mh.innerHTML = `<div class="hint" style="padding:14px">${esc(msg)}</div>`; }
+}
+async function renderOrdMap() {
+  const host = document.getElementById("ordMap"); if (!host) return;
+  if (!ordRows || !ordRows.length) { ordResetMapUI("لا طلبات لعرضها على الخريطة."); return; }
+  try { await loadLeaflet(); } catch (e) { ordResetMapUI("تعذّر تحميل الخريطة (تحقّق من الاتصال)."); return; }
+  if (!window.L) { ordResetMapUI("تعذّر تحميل الخريطة."); return; }
+  if (!ordMap) {
+    host.innerHTML = "";
+    ordMap = L.map(host, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([23.8, 45.0], 5);
+    L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, FAO, NOAA, USGS' }).addTo(ordMap);
+    ordMapLayer = L.layerGroup().addTo(ordMap);
+  }
+  try { ordMap.invalidateSize(); } catch (e) {}
+  ordMapLayer.clearLayers();
+  L.circleMarker(ORD_ORIGIN, { radius: 9, color: "#E0A458", weight: 3, fillColor: "#E0A458", fillOpacity: .95 }).addTo(ordMapLayer).bindTooltip("مركز الإرسال — المدينة المنورة", { permanent: true, direction: "top", className: "ord-map-count ord-origin-lbl" });
+  const base = ordBaseRows(), groups = new Map(), noCoords = new Map();
+  for (const r of base) {
+    const city = String(r.customer_city || "").trim(), coords = ordCityCoords(city);
+    if (!coords) { if (city) noCoords.set(city, (noCoords.get(city) || 0) + 1); continue; }   // 🚫 لا تُرسم بموقع مخترع
+    let g = groups.get(city); if (!g) { g = { name: city, coords, byStatus: new Map(), total: 0 }; groups.set(city, g); }
+    const s = ordStatusNorm(r); g.byStatus.set(s, (g.byStatus.get(s) || 0) + 1); g.total++;
+  }
+  const bounds = [ORD_ORIGIN];
+  for (const g of groups.values()) {
+    bounds.push(g.coords);
+    const n = g.byStatus.size; let i = 0;
+    for (const [s, cnt] of g.byStatus) {   // خط منحنٍ متقطّع لكل حالة في المدينة، ملوّن بحالة زد
+      const pts = ordCurve(ORD_ORIGIN, g.coords, 0.16 + (i - (n - 1) / 2) * 0.05);
+      L.polyline(pts, { color: ordStatusColor(s), weight: 2, opacity: .72, dashArray: "6 7" }).addTo(ordMapLayer).on("click", () => ordMapPickCity(g.name));
+      i++;
+    }
+    const col = g.byStatus.size === 1 ? ordStatusColor([...g.byStatus.keys()][0]) : "#E0A458";   // لون واحد إن كانت المدينة حالة واحدة، وإلا ذهبيّ محايد
+    const mk = L.circleMarker(g.coords, { radius: Math.min(16, 6 + Math.sqrt(g.total) * 2.2), color: col, weight: 2, fillColor: col, fillOpacity: .35 }).addTo(ordMapLayer);
+    mk.bindTooltip(`${g.name} — ${g.total}`, { permanent: true, direction: "center", className: "ord-map-count" });
+    mk.on("click", () => ordMapPickCity(g.name));
+  }
+  if (bounds.length > 1) { try { ordMap.fitBounds(bounds, { padding: [34, 34], maxZoom: 7 }); } catch (e) {} }
+  const nc = document.getElementById("ordNoCoords");
+  if (nc) {
+    if (noCoords.size) { nc.innerHTML = `<span class="ord-nc-lbl">بلا إحداثيات (لا تُرسم على الخريطة):</span> ` + [...noCoords.entries()].sort((a, b) => b[1] - a[1]).map(([city, c]) => `<span class="ord-nc-item">${esc(city)} <bdi>(${c})</bdi></span>`).join(" · "); nc.style.display = ""; }
+    else { nc.innerHTML = ""; nc.style.display = "none"; }
+  }
+}
 function goPage(id, fromHash) {
   if (id === "newuser" && !isOwner()) { if (!fromHash) showToast("🔒 صفحة إنشاء المستخدمين للمالك فقط."); return; }   // حماية إضافية (الرابط مخفي أصلاً)
   if (id === "sales" && !canSeeSales()) { if (!fromHash) showToast("🔒 شاشة عرض المبيعات لغير المصرّح."); return; }   // admin/viewer محجوبان (RLS يعيد 0 أيضاً)
