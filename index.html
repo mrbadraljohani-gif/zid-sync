@@ -2262,7 +2262,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "63ba30c";
+const APP_VERSION = "5dea85e";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2567,7 +2567,7 @@ db.orders = {
     const out = [], page = 1000; let from = 0;
     for (;;) {
       const { data, error } = await sb.from("zid_orders")
-        .select("order_id,order_number,zid_status,shipment_status,carrier,tracking_number,order_total,customer_city,created_at_zid,updated_at_zid")
+        .select("order_id,order_number,zid_status,shipment_status,carrier,tracking_number,order_total,customer_city,created_at_zid,updated_at_zid,synced_at")
         .order("created_at_zid", { ascending: true }).range(from, from + page - 1);   // الأقدم أولاً (الترتيب الافتراضيّ) ＋ تصفيح حدّ 1000/طلب
       if (error) throw error; out.push(...(data || [])); if (!data || data.length < page) break; from += page;
     }
@@ -3221,7 +3221,12 @@ async function renderOrders() {
 }
 function renderOrdStatus() {
   const el = document.getElementById("ordStatusBar"); if (!el) return;
-  const last = ordMeta && ordMeta.last_sync_at ? relTime(ordMeta.last_sync_at) : "—";
+  let lastTs = (ordMeta && ordMeta.last_sync_at) ? ordMeta.last_sync_at : null;   // الميتا أولاً
+  if (!lastTs && ordRows && ordRows.length) {   // بديل: أحدث synced_at في الطلبات المحمّلة (ميتا فارغة) — 🚫 لا «—» ما دامت صفوف
+    const ts = ordRows.map(r => Date.parse(r.synced_at)).filter(Number.isFinite);
+    if (ts.length) lastTs = new Date(Math.max(...ts)).toISOString();
+  }
+  const last = lastTs ? relTime(lastTs) : "—";
   const cnt = ordMeta && ordMeta.orders_count != null ? ordMeta.orders_count : (ordRows ? ordRows.length : 0);
   el.innerHTML =
     `<span class="ord-pill">آخر مزامنة:<b><bdi>${esc(last)}</bdi></b></span>` +
