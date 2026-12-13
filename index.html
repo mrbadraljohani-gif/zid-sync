@@ -1706,17 +1706,33 @@
   #page-orders .ord-pill { font-size: 13px; color: var(--text); font-weight: 600; }
   #page-orders .ord-pill b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); margin-inline-start: 4px; }
   #page-orders .ord-src { margin-inline-start: auto; font-size: 11.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; }
-  #page-orders .kpi { cursor: pointer; text-align: start; width: 100%; }
-  #page-orders .kpi[data-ordk="new"]::before { background: color-mix(in srgb, var(--amber) 80%, transparent); }
-  #page-orders .kpi[data-ordk="readyNoTrk"]::before { background: color-mix(in srgb, var(--info) 80%, transparent); }
-  #page-orders .kpi[data-ordk="readyStale"]::before { background: color-mix(in srgb, var(--danger) 80%, transparent); }
-  #page-orders .kpi[data-ordk="total"]::before { background: color-mix(in srgb, var(--gold) 80%, transparent); }
-  #page-orders .kpi[data-ordk="new"] .kpi-ic { color: var(--amber); }
-  #page-orders .kpi[data-ordk="readyNoTrk"] .kpi-ic { color: var(--info); }
-  #page-orders .kpi[data-ordk="readyStale"] .kpi-ic { color: var(--danger); }
-  #page-orders .kpi[data-ordk="total"] .kpi-ic { color: var(--gold-2); }
-  #page-orders .kpi:hover { border-color: var(--gold-2); }
-  #page-orders .kpi.on { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 30%, transparent); }
+  #page-orders .ord-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  #page-orders .ord-kc { padding: 0; gap: 0; }
+  #page-orders .ord-kc-main { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; min-height: 44px; padding: 18px 18px 14px; border-radius: inherit; }
+  #page-orders .ord-kc-main > b { font-size: 30px; font-weight: 800; line-height: 1.05; font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  #page-orders .ord-kc-main:focus-visible, #page-orders .ord-kc-sub:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  #page-orders .ord-kc:hover { border-color: var(--gold-2); }
+  #page-orders .ord-kc.on { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 30%, transparent); }
+  #page-orders .ord-kc[data-tone="gold"]::before { background: color-mix(in srgb, var(--gold) 80%, transparent); }
+  #page-orders .ord-kc[data-tone="gold"] .kpi-ic { color: var(--gold-2); }
+  #page-orders .ord-kc[data-tone="new"]::before { background: color-mix(in srgb, var(--amber) 80%, transparent); }
+  #page-orders .ord-kc[data-tone="new"] .kpi-ic { color: var(--amber); }
+  #page-orders .ord-kc[data-tone="preparing"]::before, #page-orders .ord-kc[data-tone="reverse_in_progress"]::before { background: color-mix(in srgb, var(--muted) 70%, transparent); }
+  #page-orders .ord-kc[data-tone="preparing"] .kpi-ic, #page-orders .ord-kc[data-tone="reverse_in_progress"] .kpi-ic { color: var(--muted); }
+  #page-orders .ord-kc[data-tone="ready"]::before { background: color-mix(in srgb, var(--info) 80%, transparent); }
+  #page-orders .ord-kc[data-tone="ready"] .kpi-ic { color: var(--info); }
+  #page-orders .ord-kc[data-tone="indelivery"]::before { background: color-mix(in srgb, var(--green) 80%, transparent); }
+  #page-orders .ord-kc[data-tone="indelivery"] .kpi-ic { color: var(--green-2); }
+  #page-orders .ord-kc[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+  #page-orders .ord-kc[data-tone="danger"]::before { background: var(--danger); }
+  #page-orders .ord-kc[data-tone="danger"] .kpi-ic, #page-orders .ord-kc[data-tone="danger"] .ord-kc-main > b, #page-orders .ord-kc[data-tone="danger"] .kpi-lbl { color: var(--danger); }
+  #page-orders .ord-kc[data-tone="calm"]::before { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+  #page-orders .ord-kc[data-tone="calm"] .kpi-ic { color: var(--muted); }
+  #page-orders .ord-kc-subs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; width: 100%; box-sizing: border-box; }
+  #page-orders .ord-kc-sub { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--hair); background: rgba(255,255,255,.03); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  #page-orders .ord-kc-sub .ico { width: 14px; height: 14px; color: var(--muted); }
+  #page-orders .ord-kc-sub:hover { border-color: var(--gold-2); }
+  #page-orders .ord-kc-sub.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
   #page-orders .ord-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; }
   #page-orders .ord-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   #page-orders input.ord-search { flex: 1 1 220px; min-width: 180px; }
@@ -1749,6 +1765,10 @@
   #page-orders .ord-origin-lbl { border-color: var(--gold); color: var(--gold-2); font-weight: 800; }
   #page-orders .ord-map-conflict { border-color: var(--danger); color: var(--danger); }
   #page-orders .ord-ship { display: inline-flex; align-items: center; gap: 0; }
+  #page-orders .ord-ship-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+  #page-orders .ord-ship-legend .ord-lg-t { color: var(--muted-2); }
+  #page-orders .ord-ship-legend .ord-lg-i { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+  #page-orders .ord-ship-legend .ord-cat-dot { margin-inline-start: 0; }
   #page-orders .ord-ship .ord-cat-dot { margin-inline-start: 0; margin-inline-end: 6px; }
   /* «⚠ تضارب»: الناقل ألغى وحالة زد لم تُحدَّث — شارة مقادة بالتوكن (color-mix) */
   #page-orders .ord-conflict { display: block; margin-top: 3px; width: max-content; font-size: 11px; font-weight: 700; color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 99px; padding: 1px 8px; }
@@ -2204,16 +2224,12 @@
 
     <div class="card ord-bar" id="ordStatusBar"></div>
 
-    <div class="dash-kpis" id="ordKpis" role="group" aria-label="مؤشّرات الطلبات">
-      <button type="button" class="card kpi" data-ordk="new" aria-pressed="false" onclick="ordSetKpi('new')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/></svg></span><b id="ordK-new">—</b><span class="kpi-lbl">جديد غير مجهّز</span><span class="kpi-sub">حالة زد = New</span></button>
-      <button type="button" class="card kpi" data-ordk="readyNoTrk" aria-pressed="false" onclick="ordSetKpi('readyNoTrk')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span><b id="ordK-readyNoTrk">—</b><span class="kpi-lbl">جاهز بلا رقم تتبع</span><span class="kpi-sub">Ready · التتبع فارغ</span></button>
-      <button type="button" class="card kpi" data-ordk="readyStale" aria-pressed="false" onclick="ordSetKpi('readyStale')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></svg></span><b id="ordK-readyStale">—</b><span class="kpi-lbl">جاهز راكد</span><span class="kpi-sub" id="ordStaleSub">Ready · أقدم من ٣ أيام</span></button>
-      <button type="button" class="card kpi" data-ordk="total" aria-pressed="false" onclick="ordSetKpi('total')"><span class="kpi-ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><b id="ordK-total">—</b><span class="kpi-lbl">إجمالي النشطة</span><span class="kpi-sub">ليست مسلّمة/مرتجعة</span></button>
-    </div>
+    <div class="dash-kpis ord-kpis" id="ordKpis" role="group" aria-label="حالات الطلبات النشطة"></div>
 
     <div class="card ord-map-card">
       <div class="ord-map-note"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> <b>خريطة الشحنات</b> — الألوان حسب حالة الشحن، وعند غيابها حسب حالة الطلب (منقولة عن الناقل عبر زد؛ ليست تتبُّعاً لحظيّاً) · مركز الإرسال: المدينة المنورة.</div>
       <div class="ord-mapfilters" id="ordMapFilters" role="tablist" aria-label="تصفية بحالة زد (الخريطة والجدول)"></div>
+      <div class="ord-ship-legend" id="ordShipLegend" aria-label="مفتاح الألوان — حالة الشحن"></div>
       <div class="ord-map" id="ordMap" role="application" aria-label="خريطة وجهات الشحنات من المدينة المنورة"></div>
       <div class="ord-nocoords" id="ordNoCoords" style="display:none"></div>
     </div>
@@ -2293,7 +2309,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "beed5e1";
+const APP_VERSION = "0584ef3";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3227,7 +3243,9 @@ const ORD_PRED = {   // محسوبة من الصفوف فقط (lowercased · ل�
   readyNoTrk: r => ordStatusNorm(r) === "ready" && !ordHasTrk(r),
   readyStale: r => ordStatusNorm(r) === "ready" && ordAgeDays(r) > READY_STALE_DAYS,
   total:      ordIsActive,   // «إجمالي النشطة» = الصفوف النشطة فقط
+  conflict:   ordConflict,   // الناقل ألغى وحالة زد لم تُحدَّث
 };
+function ordKpiPred(k) { return k.startsWith("z:") ? (r => ordStatusNorm(r) === k.slice(2)) : ORD_PRED[k]; }   // كرت حالة «z:<status>» أو مسند مسمّى
 // ── خريطة الشحنات (Leaflet · lazy · معزولة على هذا القسم · اتجاه لا مسار GPS لحظيّ) ──
 let ordCityFilter = "";                  // تصفية الجدول على مدينة (من ضغط الخريطة)
 let ordMap = null, ordMapLayer = null;   // مثيل Leaflet ＋ طبقة تُمحى وتُعاد كل رسم
@@ -3236,7 +3254,7 @@ const ORD_ORIGIN = [24.4710, 39.6111];   // مركز الإرسال الثابت
 // ألوان حالة الشحن (shipment_status = حالة الناقل منقولة عبر زد) — أسطورة بيانات صريحة؛ ألوان بيانات لا توكنات واجهة
 const ORD_SHIP = {
   done:      { label: "مكتمل",       color: "#8C9CBE" },   // رمادي
-  out:       { label: "قيد التوصيل", color: "#36C98D" },   // أخضر
+  out:       { label: "خارج للتوصيل", color: "#36C98D" },   // أخضر
   assigned:  { label: "أُسند",        color: "#F3A43C" },   // برتقالي — أُسند ولم يتحرّك
   cancelled: { label: "ملغى",        color: "#FF6B6B" },   // أحمر
   unknown:   { label: "غير معروف",   color: "#566079" },   // رمادي باهت
@@ -3261,14 +3279,15 @@ function ordShipCat(r) {   // shipment_status أولاً، وإلا fallback م�
 }
 function ordShipColor(c) { return (ORD_SHIP[c] || ORD_SHIP.unknown).color; }
 function ordConflict(r) { const z = ordStatusNorm(r); return ordShipRawCat(r) === "cancelled" && z !== "cancelled" && z !== "reversed" && z !== "reverse_in_progress"; }   // الناقل ألغى وحالة زد لم تُحدَّث (الاسترجاع الجاري = زد تفاعل، فلا تضارب)
-const ORD_MAP_CATS = [   // شريط تصنيفات الخريطة (حالة الشحن) — يقود الخريطة والجدول معاً
-  { k: "__active__", label: "النشطة" }, { k: "", label: "الكل" },
-  ...["out", "assigned", "done", "cancelled", "unknown"].map(c => ({ k: "ship:" + c, label: ORD_SHIP[c].label, color: ORD_SHIP[c].color })),
-];
+// مسمّيات حالة الطلب بعربيّة زد — خريطة واحدة للشرائح وعمود «حالة زد» (المقارنة lowercased+trim)
+const ORD_ZID_LABEL = { new: "جديد", preparing: "جاري التجهيز", ready: "جاهز", indelivery: "جاري التوصيل", reverse_in_progress: "قيد الاسترجاع", delivered: "مكتمل", cancelled: "ملغى", reversed: "مسترجع" };
+function ordZidLabel(r) { const s = ordStatusNorm(r); return s ? (ORD_ZID_LABEL[s] || String(r.zid_status).trim()) : "—"; }   // حالة غير معروفة ⇒ قيمتها كما هي (لا تلفيق)
+function ordMapCats() {   // مفتاحان فقط: النشطة (افتراضي) · الكل — الحالات المفردة صارت كروتاً
+  return [{ k: "__active__", label: "النشطة" }, { k: "", label: "الكل" }];
+}
 function ordCatCount(k, rows) {
   if (k === "") return rows.length;
   if (k === "__active__") return rows.filter(ordIsActive).length;
-  if (k.startsWith("ship:")) { const c = k.slice(5); return rows.filter(r => ordShipCat(r) === c).length; }
   return 0;
 }
 // جدول مدن سعوديّة → إحداثيات. مدينة غير معروفة: 🚫 لا تُرسم (تظهر في «بلا إحداثيات») — صدق لا تخمين موقع.
@@ -3311,7 +3330,6 @@ function loadLeaflet() {   // تحميل كسول لأوّل مكتبة خارج
 async function renderOrders() {
   if (!canSeeOrders()) return;   // طبقة ثانية فوق RLS (الحاجز الفعليّ في القاعدة)
   const host = document.getElementById("ordTbl"); if (!host) return;
-  const sub = document.getElementById("ordStaleSub"); if (sub) sub.textContent = `Ready · أقدم من ${READY_STALE_DAYS} أيام`;
   const kw = document.getElementById("ordKpis");
   if (!(dbOnline && sb)) {
     ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none"; ordResetMapUI("غير متصل بالقاعدة — الخريطة غير متاحة."); renderOrdCityNote();
@@ -3344,14 +3362,46 @@ function renderOrdStatus() {
     `<span class="ord-pill">عدد الطلبات:<b><bdi>${esc(String(cnt))}</bdi></b></span>` +
     `<span class="ord-src">المصدر: مزامنة يدوية</span>`;
 }
-function renderOrdKPIs() {
-  const rows = ordRows || [];
-  const set = (k) => { const b = document.getElementById("ordK-" + k); if (b) b.innerHTML = "<bdi>" + esc(String(rows.filter(ORD_PRED[k]).length)) + "</bdi>"; };
-  set("new"); set("readyNoTrk"); set("readyStale"); set("total");
-  document.querySelectorAll("#ordKpis .kpi").forEach(b => {
-    const on = b.dataset.ordk === ordKpiFilter && ordKpiFilter !== "";
-    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
-  });
+const ORD_KC_ICO = {   // أيقونات SVG خطّيّة (لا إيموجي)
+  total: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  new: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/>',
+  preparing: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  ready: '<path d="M20 7 9 18l-5-5"/>',
+  indelivery: '<path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/>',
+  reverse_in_progress: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  other: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>',
+  conflict: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+  stale: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>',
+  notrk: '<path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><path d="M3 3l18 18"/>',
+};
+function ordKcIco(k) { return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ORD_KC_ICO[k] || ORD_KC_ICO.other}</svg>`; }
+const ORD_ACTIVE_ORDER = ["new", "preparing", "ready", "indelivery", "reverse_in_progress"];
+function renderOrdKPIs() {   // كرت «إجمالي النشطة» ＋ كرت لكل حالة نشطة موجودة فعلاً ＋ مؤشّر التضارب
+  const host = document.getElementById("ordKpis"); if (!host) return;
+  const rows = ordRows || [], act = rows.filter(ordIsActive);
+  const present = [...new Set(act.map(ordStatusNorm).filter(Boolean))];
+  const keys = [...ORD_ACTIVE_ORDER.filter(s => present.includes(s)), ...present.filter(s => !ORD_ACTIVE_ORDER.includes(s)).sort()];   // غير المعروف النشط يُعرض بقيمته (المجموع == الإجمالي)
+  if (ordKpiFilter && ordKpiFilter.startsWith("z:") && !keys.includes(ordKpiFilter.slice(2))) ordKpiFilter = "";   // حالة اختفت ⇒ لا فلتر عالق
+  const n = (pred) => rows.filter(pred).length;
+  const card = (k, tone, ico, num, lbl, sub, extra) => {
+    const on = ordKpiFilter === k;
+    return `<div class="card kpi ord-kc${on ? " on" : ""}" data-ordk="${esc(k)}" data-tone="${tone}">` +
+      `<button type="button" class="ord-kc-main" aria-pressed="${on}" onclick="ordSetKpi(${esc(JSON.stringify(k))})" aria-label="${esc(lbl)}: ${num}${on ? " — مفعّل، اضغط للإلغاء" : " — اضغط للتصفية"}">` +
+      `<span class="kpi-ic">${ordKcIco(ico)}</span><b${k === "total" ? ' id="ordK-total"' : ""}><bdi>${num}</bdi></b><span class="kpi-lbl">${esc(lbl)}</span>${sub ? `<span class="kpi-sub">${sub}</span>` : ""}</button>${extra || ""}</div>`;
+  };
+  let html = card("total", "gold", "total", act.length, "إجمالي النشطة", "ليست مكتملة/ملغاة/مسترجعة");
+  for (const st of keys) {
+    const k = "z:" + st, cnt = act.filter(r => ordStatusNorm(r) === st).length;
+    let extra = "";
+    if (st === "ready") {   // إشارات التدخّل على كرت «جاهز»
+      const sb2 = (pk, ico, lbl, c) => { const on = ordKpiFilter === pk; return `<button type="button" class="ord-kc-sub${on ? " on" : ""}" aria-pressed="${on}" onclick="ordSetKpi('${pk}')" title="${esc(lbl)}" aria-label="${esc(lbl)}: ${c}">${ordKcIco(ico)}<span>${esc(lbl.split(" — ")[0])} <bdi>${c}</bdi></span></button>`; };
+      extra = `<div class="ord-kc-subs">${sb2("readyStale", "stale", `راكد — جاهز أقدم من ${READY_STALE_DAYS} أيام`, n(ORD_PRED.readyStale))}${sb2("readyNoTrk", "notrk", "بلا تتبع — جاهز ورقم التتبع فارغ", n(ORD_PRED.readyNoTrk))}</div>`;
+    }
+    html += card(k, st, ORD_KC_ICO[st] ? st : "other", cnt, ORD_ZID_LABEL[st] || st, "", extra);
+  }
+  const cf = n(ordConflict);
+  html += card("conflict", cf ? "danger" : "calm", "conflict", cf, "تضارب", "الناقل ألغى، وحالة زد لم تُحدّث");
+  host.innerHTML = html;
 }
 function renderOrdFilters() {   // منتقي الناقل فقط (شريط الحالة صار شريط الخريطة الملوّن #ordMapFilters)
   const rows = ordRows || [];
@@ -3364,17 +3414,18 @@ function renderOrdFilters() {   // منتقي الناقل فقط (شريط ال
 function renderOrdMapFilters() {   // شريط تصنيفات ملوّن (أسطورة ＋ فلتر بعدد) — يقود الخريطة والجدول معاً
   const host = document.getElementById("ordMapFilters"); if (!host) return;
   const rows = ordRows || [];
-  host.innerHTML = ORD_MAP_CATS.map(c => {
+  const cats = ordMapCats();
+  host.innerHTML = cats.map(c => {
     const on = ordStatusFilter === c.k;
-    const dot = c.color ? `<span class="ord-cat-dot" style="background:${c.color}"></span>` : "";
-    return `<button type="button" class="exp-chip${on ? " on" : ""}" role="tab" aria-selected="${on}" onclick="ordSetStatus('${c.k}')">${esc(c.label)} <bdi>(${ordCatCount(c.k, rows)})</bdi>${dot}</button>`;
+    return `<button type="button" class="exp-chip${on ? " on" : ""}" role="tab" aria-selected="${on}" onclick="ordSetStatus(${esc(JSON.stringify(c.k))})">${esc(c.label)} <bdi>(${ordCatCount(c.k, rows)})</bdi></button>`;
   }).join("");
+  const lg = document.getElementById("ordShipLegend");   // مفتاح الألوان (حالة الشحن) — منفصل عن الشرائح (حالة زد)
+  if (lg) lg.innerHTML = `<span class="ord-lg-t">ألوان النقاط والخطوط:</span>` + ["out", "assigned", "done", "cancelled", "unknown"].map(c => `<span class="ord-lg-i"><span class="ord-cat-dot" style="background:${ORD_SHIP[c].color}"></span>${esc(ORD_SHIP[c].label)}</span>`).join("");
 }
 function ordBaseRows() {   // status+kpi+carrier+search (بلا تصفية المدينة) — مشترك بين الخريطة والجدول
   let rows = (ordRows || []).slice();   // مرتّبة أصلاً الأقدم أولاً من القاعدة
-  if (ordKpiFilter && ORD_PRED[ordKpiFilter]) rows = rows.filter(ORD_PRED[ordKpiFilter]);
+  if (ordKpiFilter && ordKpiPred(ordKpiFilter)) rows = rows.filter(ordKpiPred(ordKpiFilter));
   if (ordStatusFilter === "__active__") rows = rows.filter(ordIsActive);              // النشطة: يخفي المسلّم/المرتجع/الملغى
-  else if (ordStatusFilter.startsWith("ship:")) { const c = ordStatusFilter.slice(5); rows = rows.filter(r => ordShipCat(r) === c); }   // فئة حالة شحن · "" = الكل
   if (ordCarrierFilter) rows = rows.filter(r => (r.carrier || "") === ordCarrierFilter);
   if (ordSearchQ) rows = rows.filter(r => normText([r.order_number, r.tracking_number, r.customer_city].join(" ")).includes(ordSearchQ));
   return rows;
@@ -3404,7 +3455,7 @@ function renderOrdTable() {
       <td class="mono" dir="ltr">${esc(String(r.order_number != null ? r.order_number : (r.order_id != null ? r.order_id : "—")))}</td>
       <td dir="ltr">${dt}</td>
       <td>${esc(r.customer_city || "—")}</td>
-      <td>${esc(r.zid_status || "—")}${ordConflict(r) ? `<span class="ord-conflict" role="note">⚠ تضارب — الناقل ألغى، وحالة زد لم تُحدّث</span>` : ""}</td>
+      <td>${esc(ordZidLabel(r))}${ordConflict(r) ? `<span class="ord-conflict" role="note">⚠ تضارب — الناقل ألغى، وحالة زد لم تُحدّث</span>` : ""}</td>
       <td>${(() => { const c = ordShipCat(r), raw = ordShipRawCat(r), lbl = (ORD_SHIP[c] || ORD_SHIP.unknown).label;
         const tip = raw ? `حالة الشحن: ${lbl}` : `الناقل بلا حالة — اللون من حالة زد (${lbl})`;
         const txt = (r.shipment_status && String(r.shipment_status).trim()) ? r.shipment_status : "—";
@@ -3419,7 +3470,11 @@ function renderOrdTable() {
     `<th>رقم الطلب</th><th>التاريخ</th><th>المدينة</th><th>حالة زد</th><th>حالة الشحنة</th><th>الناقل</th><th>رقم التتبع</th><th>أيام منذ آخر تحديث</th><th>القيمة</th>` +
     `</tr></thead><tbody>${body}</tbody></table>`;
 }
-function ordSetKpi(k) { ordKpiFilter = (ordKpiFilter === k ? "" : k); renderOrdKPIs(); renderOrdTable(); renderOrdMap(); }
+function ordSetKpi(k) {
+  ordKpiFilter = (ordKpiFilter === k ? "" : k);
+  if (ordKpiFilter === "conflict" && ordStatusFilter !== "") { ordStatusFilter = ""; renderOrdMapFilters(); }   // التضارب يُعدّ على كل الطلبات ⇒ «الكل» حتى يطابق المعروضُ العدد
+  renderOrdKPIs(); renderOrdTable(); renderOrdMap();
+}
 function ordSetStatus(v) { ordStatusFilter = v || ""; renderOrdMapFilters(); renderOrdTable(); renderOrdMap(); }
 function ordSetCarrier(v) { ordCarrierFilter = v || ""; renderOrdTable(); renderOrdMap(); }
 function onOrdSearch(v) { ordSearchQ = normText(v || ""); renderOrdTable(); renderOrdMap(); }
