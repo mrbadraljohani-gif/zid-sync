@@ -1747,6 +1747,11 @@
   #page-orders .ord-map-count { background: rgba(10,16,26,.82); border: 1px solid var(--border-strong); color: var(--text); border-radius: 6px; font-size: 11px; font-weight: 700; padding: 1px 6px; white-space: nowrap; box-shadow: none; }
   #page-orders .ord-map-count.leaflet-tooltip-top::before, #page-orders .ord-map-count.leaflet-tooltip-bottom::before, #page-orders .ord-map-count.leaflet-tooltip-left::before, #page-orders .ord-map-count.leaflet-tooltip-right::before { display: none; }
   #page-orders .ord-origin-lbl { border-color: var(--gold); color: var(--gold-2); font-weight: 800; }
+  #page-orders .ord-map-conflict { border-color: var(--danger); color: var(--danger); }
+  #page-orders .ord-ship { display: inline-flex; align-items: center; gap: 0; }
+  #page-orders .ord-ship .ord-cat-dot { margin-inline-start: 0; margin-inline-end: 6px; }
+  /* «⚠ تضارب»: الناقل ألغى وحالة زد لم تُحدَّث — شارة مقادة بالتوكن (color-mix) */
+  #page-orders .ord-conflict { display: block; margin-top: 3px; width: max-content; font-size: 11px; font-weight: 700; color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 99px; padding: 1px 8px; }
 </style>
 </head>
 <body>
@@ -2207,7 +2212,7 @@
     </div>
 
     <div class="card ord-map-card">
-      <div class="ord-map-note"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> <b>خريطة الشحنات</b> — الألوان حسب حالة زد (ليست تتبُّع الناقل اللحظيّ) · مركز الإرسال: المدينة المنورة.</div>
+      <div class="ord-map-note"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg> <b>خريطة الشحنات</b> — الألوان حسب حالة الشحن، وعند غيابها حسب حالة الطلب (منقولة عن الناقل عبر زد؛ ليست تتبُّعاً لحظيّاً) · مركز الإرسال: المدينة المنورة.</div>
       <div class="ord-mapfilters" id="ordMapFilters" role="tablist" aria-label="تصفية بحالة زد (الخريطة والجدول)"></div>
       <div class="ord-map" id="ordMap" role="application" aria-label="خريطة وجهات الشحنات من المدينة المنورة"></div>
       <div class="ord-nocoords" id="ordNoCoords" style="display:none"></div>
@@ -2288,7 +2293,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "05ddd0d";
+const APP_VERSION = "beed5e1";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3216,7 +3221,7 @@ function ordTrackUrl(carrier, trk) {   // رابط التتبع لدى النا�
   return "";
 }
 function ordStatusNorm(r) { return String(r.zid_status == null ? "" : r.zid_status).trim().toLowerCase(); }   // القيم الحقيقيّة حروف صغيرة: new/ready/indelivery/delivered/reverse_in_progress/reversed
-function ordIsActive(r) { const s = ordStatusNorm(r); return s !== "delivered" && s !== "reversed"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة
+function ordIsActive(r) { const s = ordStatusNorm(r); return s !== "delivered" && s !== "reversed" && s !== "cancelled"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة ولا ملغاة
 const ORD_PRED = {   // محسوبة من الصفوف فقط (lowercased · لا حالة مخترعة)
   new:        r => ordStatusNorm(r) === "new",
   readyNoTrk: r => ordStatusNorm(r) === "ready" && !ordHasTrk(r),
@@ -3228,20 +3233,43 @@ let ordCityFilter = "";                  // تصفية الجدول على مد�
 let ordMap = null, ordMapLayer = null;   // مثيل Leaflet ＋ طبقة تُمحى وتُعاد كل رسم
 let _leafletP = null;
 const ORD_ORIGIN = [24.4710, 39.6111];   // مركز الإرسال الثابت: المدينة المنورة
-// ألوان الحالة على الخريطة — أسطورة بيانات صريحة (بطلب المستخدم: new→أحمر · ready→برتقالي · indelivery→أخضر · delivered→رمادي · reversed/reverse_in_progress→بنفسجي)؛ ألوان بيانات لا توكنات واجهة
-const ORD_STATUS_COLOR = { new: "#FF6B6B", ready: "#F3A43C", indelivery: "#36C98D", delivered: "#8C9CBE", reversed: "#A86CE0", reverse_in_progress: "#A86CE0" };
-function ordStatusColor(s) { return ORD_STATUS_COLOR[s] || "#8C9CBE"; }
-const ORD_MAP_CATS = [   // شريط تصنيفات الخريطة (يقود الخريطة والجدول معاً)
+// ألوان حالة الشحن (shipment_status = حالة الناقل منقولة عبر زد) — أسطورة بيانات صريحة؛ ألوان بيانات لا توكنات واجهة
+const ORD_SHIP = {
+  done:      { label: "مكتمل",       color: "#8C9CBE" },   // رمادي
+  out:       { label: "قيد التوصيل", color: "#36C98D" },   // أخضر
+  assigned:  { label: "أُسند",        color: "#F3A43C" },   // برتقالي — أُسند ولم يتحرّك
+  cancelled: { label: "ملغى",        color: "#FF6B6B" },   // أحمر
+  unknown:   { label: "غير معروف",   color: "#566079" },   // رمادي باهت
+};
+function ordShipRawCat(r) {   // من shipment_status وحده (lower+trim) — null إن فارغ/N/A
+  const s = String(r.shipment_status == null ? "" : r.shipment_status).trim().toLowerCase();
+  if (!s || s === "n/a" || s === "na" || s === "-" || s === "—") return null;
+  if (s === "مكتمل" || s.includes("deliver")) return "done";
+  if (s === "خارج للتوصيل" || s.includes("out for")) return "out";
+  if (s === "assigned" || s === "جاهز") return "assigned";
+  if (s === "ملغي" || s === "ملغى" || s.includes("cancel")) return "cancelled";
+  return "unknown";
+}
+function ordShipCat(r) {   // shipment_status أولاً، وإلا fallback من zid_status (المطابق المباشر فقط)، وإلا «غير معروف»
+  const c = ordShipRawCat(r); if (c) return c;
+  const z = ordStatusNorm(r);
+  if (z === "delivered") return "done";
+  if (z === "indelivery") return "out";
+  if (z === "ready") return "assigned";
+  if (z === "cancelled") return "cancelled";
+  return "unknown";
+}
+function ordShipColor(c) { return (ORD_SHIP[c] || ORD_SHIP.unknown).color; }
+function ordConflict(r) { const z = ordStatusNorm(r); return ordShipRawCat(r) === "cancelled" && z !== "cancelled" && z !== "reversed" && z !== "reverse_in_progress"; }   // الناقل ألغى وحالة زد لم تُحدَّث (الاسترجاع الجاري = زد تفاعل، فلا تضارب)
+const ORD_MAP_CATS = [   // شريط تصنيفات الخريطة (حالة الشحن) — يقود الخريطة والجدول معاً
   { k: "__active__", label: "النشطة" }, { k: "", label: "الكل" },
-  { k: "new", label: "جديد", color: "#FF6B6B" }, { k: "ready", label: "جاهز", color: "#F3A43C" },
-  { k: "indelivery", label: "قيد التوصيل", color: "#36C98D" }, { k: "delivered", label: "مسلّم", color: "#8C9CBE" },
-  { k: "__reverse__", label: "مرتجع", color: "#A86CE0" },
+  ...["out", "assigned", "done", "cancelled", "unknown"].map(c => ({ k: "ship:" + c, label: ORD_SHIP[c].label, color: ORD_SHIP[c].color })),
 ];
 function ordCatCount(k, rows) {
   if (k === "") return rows.length;
   if (k === "__active__") return rows.filter(ordIsActive).length;
-  if (k === "__reverse__") return rows.filter(r => { const s = ordStatusNorm(r); return s === "reversed" || s === "reverse_in_progress"; }).length;
-  return rows.filter(r => ordStatusNorm(r) === k).length;
+  if (k.startsWith("ship:")) { const c = k.slice(5); return rows.filter(r => ordShipCat(r) === c).length; }
+  return 0;
 }
 // جدول مدن سعوديّة → إحداثيات. مدينة غير معروفة: 🚫 لا تُرسم (تظهر في «بلا إحداثيات») — صدق لا تخمين موقع.
 const SA_CITY_COORDS = {
@@ -3345,9 +3373,8 @@ function renderOrdMapFilters() {   // شريط تصنيفات ملوّن (أسط
 function ordBaseRows() {   // status+kpi+carrier+search (بلا تصفية المدينة) — مشترك بين الخريطة والجدول
   let rows = (ordRows || []).slice();   // مرتّبة أصلاً الأقدم أولاً من القاعدة
   if (ordKpiFilter && ORD_PRED[ordKpiFilter]) rows = rows.filter(ORD_PRED[ordKpiFilter]);
-  if (ordStatusFilter === "__active__") rows = rows.filter(ordIsActive);              // النشطة: يخفي المسلّم/المرتجع
-  else if (ordStatusFilter === "__reverse__") rows = rows.filter(r => { const s = ordStatusNorm(r); return s === "reversed" || s === "reverse_in_progress"; });
-  else if (ordStatusFilter) rows = rows.filter(r => ordStatusNorm(r) === ordStatusFilter);   // حالة بعينها (lowercased) · "" = كل الحالات
+  if (ordStatusFilter === "__active__") rows = rows.filter(ordIsActive);              // النشطة: يخفي المسلّم/المرتجع/الملغى
+  else if (ordStatusFilter.startsWith("ship:")) { const c = ordStatusFilter.slice(5); rows = rows.filter(r => ordShipCat(r) === c); }   // فئة حالة شحن · "" = الكل
   if (ordCarrierFilter) rows = rows.filter(r => (r.carrier || "") === ordCarrierFilter);
   if (ordSearchQ) rows = rows.filter(r => normText([r.order_number, r.tracking_number, r.customer_city].join(" ")).includes(ordSearchQ));
   return rows;
@@ -3377,8 +3404,11 @@ function renderOrdTable() {
       <td class="mono" dir="ltr">${esc(String(r.order_number != null ? r.order_number : (r.order_id != null ? r.order_id : "—")))}</td>
       <td dir="ltr">${dt}</td>
       <td>${esc(r.customer_city || "—")}</td>
-      <td>${esc(r.zid_status || "—")}</td>
-      <td>${esc(r.shipment_status || "—")}</td>
+      <td>${esc(r.zid_status || "—")}${ordConflict(r) ? `<span class="ord-conflict" role="note">⚠ تضارب — الناقل ألغى، وحالة زد لم تُحدّث</span>` : ""}</td>
+      <td>${(() => { const c = ordShipCat(r), raw = ordShipRawCat(r), lbl = (ORD_SHIP[c] || ORD_SHIP.unknown).label;
+        const tip = raw ? `حالة الشحن: ${lbl}` : `الناقل بلا حالة — اللون من حالة زد (${lbl})`;
+        const txt = (r.shipment_status && String(r.shipment_status).trim()) ? r.shipment_status : "—";
+        return `<span class="ord-ship" title="${esc(tip)}"><span class="ord-cat-dot" style="background:${ordShipColor(c)}" aria-hidden="true"></span>${esc(txt)}<span class="sr-only"> (${esc(lbl)})</span></span>`; })()}</td>
       <td>${esc(r.carrier || "—")}</td>
       <td class="ord-trk-cell">${trk}</td>
       <td><bdi>${days == null ? "—" : esc(String(days))}</bdi></td>
@@ -3423,21 +3453,23 @@ async function renderOrdMap() {
   for (const r of base) {
     const city = String(r.customer_city || "").trim(), coords = ordCityCoords(city);
     if (!coords) { if (city) noCoords.set(city, (noCoords.get(city) || 0) + 1); continue; }   // 🚫 لا تُرسم بموقع مخترع
-    let g = groups.get(city); if (!g) { g = { name: city, coords, byStatus: new Map(), total: 0 }; groups.set(city, g); }
-    const s = ordStatusNorm(r); g.byStatus.set(s, (g.byStatus.get(s) || 0) + 1); g.total++;
+    let g = groups.get(city); if (!g) { g = { name: city, coords, byStatus: new Map(), total: 0, conflicts: 0 }; groups.set(city, g); }
+    const s = ordShipCat(r); g.byStatus.set(s, (g.byStatus.get(s) || 0) + 1); g.total++;
+    if (ordConflict(r)) g.conflicts++;
   }
   const bounds = [ORD_ORIGIN];
   for (const g of groups.values()) {
     bounds.push(g.coords);
     const n = g.byStatus.size; let i = 0;
-    for (const [s, cnt] of g.byStatus) {   // خط منحنٍ متقطّع لكل حالة في المدينة، ملوّن بحالة زد
+    for (const [s, cnt] of g.byStatus) {   // خط منحنٍ متقطّع لكل فئة حالة شحن في المدينة
       const pts = ordCurve(ORD_ORIGIN, g.coords, 0.16 + (i - (n - 1) / 2) * 0.05);
-      L.polyline(pts, { color: ordStatusColor(s), weight: 2, opacity: .72, dashArray: "6 7" }).addTo(ordMapLayer).on("click", () => ordMapPickCity(g.name));
+      L.polyline(pts, { color: ordShipColor(s), weight: 2, opacity: .72, dashArray: "6 7" }).addTo(ordMapLayer).on("click", () => ordMapPickCity(g.name));
       i++;
     }
-    const col = g.byStatus.size === 1 ? ordStatusColor([...g.byStatus.keys()][0]) : "#E0A458";   // لون واحد إن كانت المدينة حالة واحدة، وإلا ذهبيّ محايد
+    const col = g.byStatus.size === 1 ? ordShipColor([...g.byStatus.keys()][0]) : "#E0A458";   // لون واحد إن كانت المدينة فئة واحدة، وإلا ذهبيّ محايد
     const mk = L.circleMarker(g.coords, { radius: Math.min(16, 6 + Math.sqrt(g.total) * 2.2), color: col, weight: 2, fillColor: col, fillOpacity: .35 }).addTo(ordMapLayer);
-    mk.bindTooltip(`${g.name} — ${g.total}`, { permanent: true, direction: "center", className: "ord-map-count" });
+    const cf = g.conflicts ? ` · ⚠ تضارب ${g.conflicts}` : "";
+    mk.bindTooltip(`${g.name} — ${g.total}${cf}`, { permanent: true, direction: "center", className: "ord-map-count" + (g.conflicts ? " ord-map-conflict" : "") });
     mk.on("click", () => ordMapPickCity(g.name));
   }
   if (bounds.length > 1) { try { ordMap.fitBounds(bounds, { padding: [34, 34], maxZoom: 7 }); } catch (e) {} }
