@@ -92,7 +92,7 @@ const res = await p.evaluate(async () => {
   }
 
   // ⑤ محور التواريخ
-  const xLabels = [...document.querySelectorAll("#salesChart .s4-ml-ax")].map(t => t.textContent).filter(t => /سبتمبر|أكتوبر|أغسطس|يوليو|يونيو|نوفمبر/.test(t));
+  const xLabels = [...document.querySelectorAll("#salesChart .s4-ml-ax")].map(t => t.textContent).filter(t => /يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر/.test(t));
 
   // ⑥ تبديل «الخضرة»
   const before = document.querySelectorAll("#salesChart svg polyline, #salesChart svg polygon, #salesChart svg circle, #salesChart svg rect").length;
