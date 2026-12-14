@@ -2317,7 +2317,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "c5ac078";
+const APP_VERSION = "1320ca4";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3253,7 +3253,7 @@ function ordTrackUrl(carrier, trk) {   // رابط التتبع لدى النا�
   return "";
 }
 function ordStatusNorm(r) { return String(r.zid_status == null ? "" : r.zid_status).trim().toLowerCase(); }   // القيم الحقيقيّة حروف صغيرة: new/ready/indelivery/delivered/reverse_in_progress/reversed
-function ordIsActive(r) { const s = ordStatusNorm(r); return s !== "delivered" && s !== "reversed" && s !== "cancelled"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة ولا ملغاة
+function ordIsActive(r) { const s = ordStatusNorm(r); return s !== "delivered" && s !== "reversed" && s !== "cancelled" && s !== "partially_reversed"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة (كلياً/جزئياً) ولا ملغاة
 const ORD_PRED = {   // محسوبة من الصفوف فقط (lowercased · لا حالة مخترعة)
   new:        r => ordStatusNorm(r) === "new",
   readyNoTrk: r => ordStatusNorm(r) === "ready" && !ordHasTrk(r),
@@ -3294,9 +3294,9 @@ function ordShipCat(r) {   // shipment_status أولاً، وإلا fallback م�
   return "unknown";
 }
 function ordShipColor(c) { return (ORD_SHIP[c] || ORD_SHIP.unknown).color; }
-function ordConflict(r) { const z = ordStatusNorm(r); return ordShipRawCat(r) === "cancelled" && z !== "cancelled" && z !== "reversed" && z !== "reverse_in_progress"; }   // الناقل ألغى وحالة زد لم تُحدَّث (الاسترجاع الجاري = زد تفاعل، فلا تضارب)
+function ordConflict(r) { const z = ordStatusNorm(r); return ordShipRawCat(r) === "cancelled" && z !== "cancelled" && z !== "reversed" && z !== "reverse_in_progress" && z !== "partially_reversed"; }   // الناقل ألغى وحالة زد لم تُحدَّث (الاسترجاع الجاري = زد تفاعل، فلا تضارب)
 // مسمّيات حالة الطلب بعربيّة زد — خريطة واحدة للشرائح وعمود «حالة زد» (المقارنة lowercased+trim)
-const ORD_ZID_LABEL = { new: "جديد", preparing: "جاري التجهيز", ready: "جاهز", indelivery: "جاري التوصيل", reverse_in_progress: "قيد الاسترجاع", delivered: "مكتمل", cancelled: "ملغى", reversed: "مسترجع" };
+const ORD_ZID_LABEL = { new: "جديد", preparing: "جاري التجهيز", ready: "جاهز", indelivery: "جاري التوصيل", reverse_in_progress: "قيد الاسترجاع", delivered: "مكتمل", cancelled: "ملغى", reversed: "مسترجع", partially_reversed: "مسترجع جزئياً" };
 function ordZidLabel(r) { const s = ordStatusNorm(r); return s ? (ORD_ZID_LABEL[s] || String(r.zid_status).trim()) : "—"; }   // حالة غير معروفة ⇒ قيمتها كما هي (لا تلفيق)
 function ordMapCats() {   // مفتاحان فقط: النشطة (افتراضي) · الكل — الحالات المفردة صارت كروتاً
   return [{ k: "__active__", label: "النشطة" }, { k: "", label: "الكل" }];
