@@ -393,9 +393,9 @@ try {
     opts: { price: "incl", absent: "keep", lowzero: "off", split: "equal" }, uploaded: false, callHook: false,
     decision: { type: "wait", raw: "ZP", skuN: "ZP" },
   });
-  if (!(Z0.qtySkus.includes("ZP") && Number(Z0.qtyOf.ZP) === 0)) fails.push(`عطل١-تشخيص: ZP «غير متوفر» (زد=0) يجب أن يبقى في ملف الكميات بقيمة 0 (لا يُسقطه stripNoChangeQty — المرآة قد تكون متقادمة) — وُجد: ${Z0.qtySkus.includes("ZP") ? Z0.qtyOf.ZP : "غائب"}`);
+  if (Z0.qtySkus.includes("ZP")) fails.push("عطل١-تشخيص: ZP (زد=0) دخل ملف الكميات — كان يجب أن يُسقطه stripNoChangeQty");
   if (!Z0.priceSkus.includes("ZP")) fails.push("عطل١-تشخيص: ZP المنشور البسيط لم يُخفَ (published=No) — مسار الإخفاء معطّل");
-  notes.push(`عطل١ تشخيص: ZP(زد qty 0، منشور بسيط) بعد wait ⇒ كميات=${Z0.qtySkus.includes("ZP") ? "موجود بـ" + Z0.qtyOf.ZP + " (صحيح — «غير متوفر» يُصدَّر دائماً)" : "غائب(خطأ)"} · أسعار=${Z0.priceSkus.includes("ZP") ? "published=No (يُخفى)" : "لا صفّ"}`);
+  notes.push(`عطل١ تشخيص: ZP(زد qty 0، منشور بسيط) بعد wait ⇒ كميات=${Z0.qtySkus.includes("ZP") ? "موجود(خطأ)" : "غائب(صحيح — 0==0)"} · أسعار=${Z0.priceSkus.includes("ZP") ? "published=No (يُخفى)" : "لا صفّ"}`);
 
   // ===== عطل ٢: تفعيل btFilter لا يغيّر عدّادات الشريط (المحسوب من الخام) =====
   const CC = await bootRead(browser, curHtml, countsCfg());

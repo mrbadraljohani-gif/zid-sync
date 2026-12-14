@@ -1484,6 +1484,11 @@
   /* ④ بطاقات التنزيل الموحّدة + شريط الملخّص */
   #verifyMsg.verify-ok, #verifyMsg.verify-fail { margin-top: 0; margin-bottom: 12px; }
   .dl-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 2px; }
+  .zfb-opt { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; color: var(--text); }
+  .zfb-opt input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--gold); cursor: pointer; }
+  .zfb-opt b { font-weight: 600; }
+  .zfb-sub { display: block; color: var(--muted); font-size: .86em; margin-top: 2px; }
+  @media (pointer: coarse) { .zfb-opt { min-height: 44px; } }
   .dl-card { flex: 1 1 320px; display: flex; align-items: center; gap: 13px; text-decoration: none; padding: 14px 16px; border-radius: 14px; min-width: 0;
     background: linear-gradient(180deg, color-mix(in srgb, var(--green) 16%, transparent), color-mix(in srgb, var(--green) 6%, transparent)); border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); color: var(--text); cursor: pointer; transition: transform .15s, box-shadow .15s; }
   .dl-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px color-mix(in srgb, var(--green) 30%, transparent); }
@@ -1900,6 +1905,10 @@
     <div id="verifyMsg" style="display:none"></div>
     <div id="invStaleNote" class="inv-stale-note" style="display:none"></div><!-- تنبيه «لم تُرفع اليوم» — إعلاميّ فقط، لا يمنع التنزيل -->
 
+    <label class="zfb-opt" for="zfbChk">
+      <input type="checkbox" id="zfbChk" onchange="setZeroFirstBatch(this.checked)">
+      <span><b>دفعة تصفير أولى (مرة واحدة)</b><span class="zfb-sub">كل «غير متوفر» يدخل ملف الكميات بصفر وملف الأسعار بـ«غير منشور» — حتى لو كانت المرآة تقول ذلك. الآباء بقاعدة الإجماع. يعود غير مفعّل عند إعادة تحميل الصفحة.</span></span>
+    </label>
     <div class="dl-row">
       <a class="dl-card" id="dlQty" download="zid_quantities_update.xlsx">
         <span class="dl-ic"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20.5h14"/></svg></span>
@@ -2317,7 +2326,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "97ae546";
+const APP_VERSION = "949ec6e";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2344,6 +2353,8 @@ let histIncomplete = false;   // H1: فشل جلب تاريخ المطابقة �
 let lastAbsent = [], lastReactivated = [];   // الغائبون عن الملف + من عاد للتوفر هذه المطابقة
 let lastParentOf = {};   // خريطة المتغيّر→أبيه (تُبنى في run)
 let lastSaleConflicts = [];   // أصناف تخفيضها المخزَّن ≥ سعرها الجديد ⇒ مُستبعَدة من ملف الأسعار (تُعالَج يدوياً في زد)
+let zeroFirstBatch = false;        // «دفعة تصفير أولى (مرة واحدة)» — ذاكرة الجلسة فقط (🚫 لا تخزين): يعود غير مفعّل عند كل تحميل
+function setZeroFirstBatch(on) { zeroFirstBatch = !!on; if (stData && whRows) run(true); }   // يعيد بناء الملفّين فوراً
 let lastAutoUnpub = new Set();   // أكواد خام ستُصدَّر published=No (بسيط عبر كل الأبواب + آباء بالإجماع) — لشارة «سيُخفى» في القائمة (طلب ٣)
 let lastMatchedWhCodes = new Set();   // أكواد المستودع المطابَقة في آخر تشغيل (تُستبعد من مرشّحي الربط الدفعي)
 let batchAliases = new Set();          // (aliases) مجموعة «جذر زد|||جذر مستودع» — القاعدة مصدرها (الدفعة أ). +40 للأزواج المعروفة
@@ -7030,7 +7041,7 @@ function stripNoChangeQty(rows, curQtyOf, keep) {
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i], rawSku = String(r[0]), newQ = Number(r[3]), skuN = normCode(rawSku);
     const cur = normZidQty(curQtyOf(rawSku));
-    if (keep && keep(skuN, cur, rawSku)) { out.push(r); continue; }
+    if (keep && keep(skuN, cur)) { out.push(r); continue; }
     if (Number.isFinite(cur) && Number.isFinite(newQ) && cur === newQ) { dropped++; continue; }
     out.push(r);
   }
@@ -7413,9 +7424,9 @@ function run(reprocess) {
       if (hasVarYesSet.has(rk) || parentOf[rk]) return;            // أب/متغيّر ⇒ يُدار بإجماع الأب لا هنا
       const row = rowByRawSku[rk]; if (!row) return;
       const pubNow = String(row[iPublished]).trim().toLowerCase();
-      // منشور فقط (وإلا فلا داعي) — عدا «غير متوفر»: يُصدَّر No **دائماً** حتى لو قالت المرآة No (قد تكون متقادمة عن زد).
+      // منشور فقط (وإلا فلا داعي) — عدا «دفعة تصفير أولى» المفعّلة: «غير متوفر» يُصدَّر No ولو قالت المرآة No.
       // حالة مرآة غير yes/no (فارغة) ⇒ لا صفّ: verifyPrices لا يقبل ""→No.
-      const waitForce = zeroDoor[rk] === "waiting" && pubNow === "no";
+      const waitForce = zeroFirstBatch && zeroDoor[rk] === "waiting" && pubNow === "no";
       if (pubNow !== "yes" && !waitForce) return;
       if (iSale >= 0) { const sv = Number(row[iSale]), pv = Number(row[iPrice]); if (Number.isFinite(sv) && sv > 0 && Number.isFinite(pv) && sv >= pv) { saleConflicts.push({ sku: rk, name: iName >= 0 ? (row[iName] || "") : "", newPrice: pv, storedSale: sv, oldPrice: pv }); return; } }   // تعارض تخفيض يمنع إخفاءه ⇒ تخطَّ حمايةً للملف وأظهره في لوحة التعارض ليُعالَج يدوياً في زد
       const pr = [...row]; pr[iPublished] = "No";
@@ -7453,8 +7464,9 @@ function run(reprocess) {
     qtyRows = stripHasVar(qtyRows); qtyCount = qtyRows.length - 1;   // فحص نهائي حاسم: لا صف has_variants=Yes في ملف الكميات إطلاقاً
     // فحص نهائي: استبعاد الصفوف بلا تغيير (الجديدة == كمية زد الحالية) — الملف الرئيسي لا يحوي ⏳/🚫 فلا استثناء
     { const curQtyOf = raw => { const row = rowByRawSku[String(raw)]; return row ? row[iQty] : ""; };
-      // «غير متوفر» (zeroDoor="waiting") يُصدَّر بـ0 **دائماً** — لا يُسقَط لأن المرآة تقول 0 (قد تكون المرآة متقادمة عن زد).
-      const nc = stripNoChangeQty(qtyRows, curQtyOf, (n, c, raw) => zeroDoor[raw] === "waiting"); qtyRows = nc.rows; qtyCount = qtyRows.length - 1; noChangeDropped = nc.dropped; }
+      // «دفعة تصفير أولى (مرة واحدة)» مفعّلة فقط ⇒ «غير متوفر» (zeroDoor="waiting") يُصدَّر بـ0 ولو قالت المرآة 0. غير مفعّلة ⇒ السلوك العادي (keep=null).
+      const zfbKeep = zeroFirstBatch ? new Set(Object.keys(zeroDoor).filter(k => zeroDoor[k] === "waiting").map(normCode)) : null;
+      const nc = stripNoChangeQty(qtyRows, curQtyOf, zfbKeep ? (n => zfbKeep.has(n)) : null); qtyRows = nc.rows; qtyCount = qtyRows.length - 1; noChangeDropped = nc.dropped; }
     lastQtyRows = qtyRows; lastPriceRows = priceRows; lastPriceOrig = priceOrig;   // للتنزيل التجريبي (صف واحد أو المحدد) مع التحقق
     const mkBlob = aoa => { const ws = XLSX.utils.aoa_to_sheet(aoa); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sheet1"); return new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); };
     lastZeroRatio = zeroRatio(qtyRows, rows0.length - 1);   // يُقاس كل تشغيل ويُعرض دائماً (فالمستخدم يعرف نطاقه الطبيعي)
