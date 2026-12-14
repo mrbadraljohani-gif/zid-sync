@@ -2317,7 +2317,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "9f9e0ef";
+const APP_VERSION = "0871a47";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2619,14 +2619,20 @@ db.sales = {
 // 🚫 لا نقرأ عمود raw إطلاقاً (يحوي بيانات عميل) — أعمدة صريحة بلا أسماء/جوالات.
 db.orders = {
   async getAll() {
-    const out = [], page = 1000; let from = 0;
-    for (;;) {
-      const { data, error } = await sb.from("zid_orders")
-        .select("order_id,order_number,zid_status,shipment_status,carrier,tracking_number,order_total,customer_city,created_at_zid,updated_at_zid,synced_at")
-        .order("created_at_zid", { ascending: true }).range(from, from + page - 1);   // الأقدم أولاً (الترتيب الافتراضيّ) ＋ تصفيح حدّ 1000/طلب
-      if (error) throw error; out.push(...(data || [])); if (!data || data.length < page) break; from += page;
-    }
-    return out;
+    const BASE = "order_id,order_number,zid_status,shipment_status,carrier,tracking_number,order_total,customer_city,created_at_zid,updated_at_zid,synced_at";
+    const read = async (cols) => {
+      const out = [], page = 1000; let from = 0;
+      for (;;) {
+        const { data, error } = await sb.from("zid_orders").select(cols)
+          .order("created_at_zid", { ascending: true }).range(from, from + page - 1);   // الأقدم أولاً (الترتيب الافتراضيّ) ＋ تصفيح حدّ 1000/طلب
+        if (error) throw error; out.push(...(data || [])); if (!data || data.length < page) break; from += page;
+      }
+      return out;
+    };
+    // carrier_status/carrier_checked_at (حالة الناقل المُتحقَّق منها يدوياً — لا تكتبها المزامنة). قبل إضافة العمودين في القاعدة
+    // يرفض PostgREST العمود المجهول (42703) ⇒ نقرأ الأعمدة القديمة فتبقى الصفحة كما كانت (shipment_status وحده).
+    try { return await read(BASE + ",carrier_status,carrier_checked_at"); }
+    catch (e) { if (e && (e.code === "42703" || /carrier_(status|checked_at)/.test(String(e.message || "")))) return await read(BASE); throw e; }
   },
   async cityCoords() {   // إحداثيات مدن التوصيل — قراءة فقط (city, lat, lng) · مُصفَّح · 🚫 لا كتابة على الجدول إطلاقاً
     const out = [], page = 1000; let from = 0;
@@ -3253,15 +3259,19 @@ function ordTrackUrl(carrier, trk) {   // رابط التتبع لدى النا�
   return "";
 }
 function ordStatusNorm(r) { return String(r.zid_status == null ? "" : r.zid_status).trim().toLowerCase(); }   // القيم الحقيقيّة حروف صغيرة: new/ready/indelivery/delivered/reverse_in_progress/reversed
-function ordIsActive(r) { const s = ordStatusNorm(r); return s !== "delivered" && s !== "reversed" && s !== "cancelled" && s !== "partially_reversed"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة (كلياً/جزئياً) ولا ملغاة
+// حالة الكرت/النشاط: حالة الناقل المُتحقَّق منها (carrier_status) إن وُجدت وعُرفت، وإلا zid_status كما هو.
+// 🚫 عمود «حالة زد» والتضارب يقرآن zid_status الخام (ordStatusNorm) — لا الحالة الفعّالة.
+const ORD_CAT_ZID = { done: "delivered", out: "indelivery", assigned: "ready", cancelled: "cancelled" };
+function ordCardStatus(r) { const c = ordCarrierCat(r); return (c && ORD_CAT_ZID[c]) || ordStatusNorm(r); }
+function ordIsActive(r) { const s = ordCardStatus(r); return s !== "delivered" && s !== "reversed" && s !== "cancelled" && s !== "partially_reversed"; }   // «النشطة» = ليست مسلّمة ولا مرتجعة (كلياً/جزئياً) ولا ملغاة
 const ORD_PRED = {   // محسوبة من الصفوف فقط (lowercased · لا حالة مخترعة)
-  new:        r => ordStatusNorm(r) === "new",
-  readyNoTrk: r => ordStatusNorm(r) === "ready" && !ordHasTrk(r),
-  readyStale: r => ordStatusNorm(r) === "ready" && ordAgeDays(r) > READY_STALE_DAYS,
+  new:        r => ordCardStatus(r) === "new",
+  readyNoTrk: r => ordCardStatus(r) === "ready" && !ordHasTrk(r),
+  readyStale: r => ordCardStatus(r) === "ready" && ordAgeDays(r) > READY_STALE_DAYS,
   total:      ordIsActive,   // «إجمالي النشطة» = الصفوف النشطة فقط
-  conflict:   ordConflict,   // الناقل ألغى وحالة زد لم تُحدَّث
+  conflict:   ordConflict,   // حالة الناقل تخالف حالة زد
 };
-function ordKpiPred(k) { return k.startsWith("z:") ? (r => ordStatusNorm(r) === k.slice(2)) : ORD_PRED[k]; }   // كرت حالة «z:<status>» أو مسند مسمّى
+function ordKpiPred(k) { return k.startsWith("z:") ? (r => ordCardStatus(r) === k.slice(2)) : ORD_PRED[k]; }   // كرت حالة «z:<status>» أو مسند مسمّى
 // ── خريطة الشحنات (Leaflet · lazy · معزولة على هذا القسم · اتجاه لا مسار GPS لحظيّ) ──
 let ordCityFilter = "";                  // تصفية الجدول على مدينة (من ضغط الخريطة)
 let ordMap = null, ordMapLayer = null;   // مثيل Leaflet ＋ طبقة تُمحى وتُعاد كل رسم
@@ -3275,8 +3285,13 @@ const ORD_SHIP = {
   cancelled: { label: "ملغى",        color: "#FF6B6B" },   // أحمر
   unknown:   { label: "غير معروف",   color: "#566079" },   // رمادي باهت
 };
-function ordShipRawCat(r) {   // من shipment_status وحده (lower+trim) — null إن فارغ/N/A
-  const s = String(r.shipment_status == null ? "" : r.shipment_status).trim().toLowerCase();
+function ordShipText(v) { const s = String(v == null ? "" : v).trim(); return (!s || /^(n\/a|na|-|—)$/i.test(s)) ? "" : s; }
+function ordHasCarrier(r) { return !!ordShipText(r.carrier_status); }   // حالة ناقل مُتحقَّق منها (يدوياً) موجودة؟
+function ordShipSrc(r) { return ordHasCarrier(r) ? r.carrier_status : r.shipment_status; }   // carrier_status أولاً، وإلا shipment_status كما هو
+function ordCarrierCat(r) { return ordHasCarrier(r) ? ordShipCatOf(r.carrier_status) : null; }
+function ordShipRawCat(r) { return ordShipCatOf(ordShipSrc(r)); }   // من carrier_status ثم shipment_status — null إن فارغ/N/A
+function ordShipCatOf(v) {   // تصنيف قيمة حالة شحن (lower+trim)
+  const s = ordShipText(v).toLowerCase();
   if (!s || s === "n/a" || s === "na" || s === "-" || s === "—") return null;
   if (s === "مكتمل" || s.includes("deliver")) return "done";
   if (s === "خارج للتوصيل" || s.includes("out for")) return "out";
@@ -3294,7 +3309,20 @@ function ordShipCat(r) {   // shipment_status أولاً، وإلا fallback م�
   return "unknown";
 }
 function ordShipColor(c) { return (ORD_SHIP[c] || ORD_SHIP.unknown).color; }
-function ordConflict(r) { const z = ordStatusNorm(r); return ordShipRawCat(r) === "cancelled" && z !== "cancelled" && z !== "reversed" && z !== "reverse_in_progress" && z !== "partially_reversed"; }   // الناقل ألغى وحالة زد لم تُحدَّث (الاسترجاع الجاري = زد تفاعل، فلا تضارب)
+// حالات زد المتّسقة مع كل تصنيف لحالة الناقل (الاسترجاع بكل أشكاله = زد تفاعل مع الإلغاء، فلا تضارب)
+const ORD_CAT_OK = { done: ["delivered", "partially_reversed"], out: ["indelivery"], assigned: ["ready"], cancelled: ["cancelled", "reversed", "reverse_in_progress", "partially_reversed"] };
+function ordConflict(r) {
+  const z = ordStatusNorm(r);
+  if (ordHasCarrier(r)) {   // carrier_status موجودة ⇒ التضارب = حالتها تخالف zid_status (لا يظهر إن تطابقتا · غير معروفة ⇒ لا حكم)
+    const c = ordCarrierCat(r);
+    return !!(c && ORD_CAT_OK[c] && z && !ORD_CAT_OK[c].includes(z));
+  }
+  return ordShipRawCat(r) === "cancelled" && !ORD_CAT_OK.cancelled.includes(z);   // بلا carrier_status: القاعدة القديمة (الناقل ألغى وزد لم تُحدَّث)
+}
+function ordConflictText(r) {   // نصّ التضارب: يسمّي الحالتين حين المصدر carrier_status
+  if (!ordHasCarrier(r)) return "الناقل ألغى، وحالة زد لم تُحدّث";
+  return `الناقل: ${(ORD_SHIP[ordCarrierCat(r)] || ORD_SHIP.unknown).label}، وزد: ${ordZidLabel(r)}`;
+}
 // مسمّيات حالة الطلب بعربيّة زد — خريطة واحدة للشرائح وعمود «حالة زد» (المقارنة lowercased+trim)
 const ORD_ZID_LABEL = { new: "جديد", preparing: "جاري التجهيز", ready: "جاهز", indelivery: "جاري التوصيل", reverse_in_progress: "قيد الاسترجاع", delivered: "مكتمل", cancelled: "ملغى", reversed: "مسترجع", partially_reversed: "مسترجع جزئياً" };
 function ordZidLabel(r) { const s = ordStatusNorm(r); return s ? (ORD_ZID_LABEL[s] || String(r.zid_status).trim()) : "—"; }   // حالة غير معروفة ⇒ قيمتها كما هي (لا تلفيق)
@@ -3388,7 +3416,7 @@ const ORD_ACTIVE_ORDER = ["new", "preparing", "ready", "indelivery", "reverse_in
 function renderOrdKPIs() {   // كرت «إجمالي النشطة» ＋ كرت لكل حالة نشطة موجودة فعلاً ＋ مؤشّر التضارب
   const host = document.getElementById("ordKpis"); if (!host) return;
   const rows = ordRows || [], act = rows.filter(ordIsActive);
-  const present = [...new Set(act.map(ordStatusNorm).filter(Boolean))];
+  const present = [...new Set(act.map(ordCardStatus).filter(Boolean))];
   const keys = [...ORD_ACTIVE_ORDER.filter(s => present.includes(s)), ...present.filter(s => !ORD_ACTIVE_ORDER.includes(s)).sort()];   // غير المعروف النشط يُعرض بقيمته (المجموع == الإجمالي)
   if (ordKpiFilter && ordKpiFilter.startsWith("z:") && !keys.includes(ordKpiFilter.slice(2))) ordKpiFilter = "";   // حالة اختفت ⇒ لا فلتر عالق
   const n = (pred) => rows.filter(pred).length;
@@ -3400,7 +3428,7 @@ function renderOrdKPIs() {   // كرت «إجمالي النشطة» ＋ كرت 
   };
   let html = card("total", "gold", "total", act.length, "إجمالي النشطة", "ليست مكتملة/ملغاة/مسترجعة");
   for (const st of keys) {
-    const k = "z:" + st, cnt = act.filter(r => ordStatusNorm(r) === st).length;
+    const k = "z:" + st, cnt = act.filter(r => ordCardStatus(r) === st).length;
     let extra = "";
     if (st === "ready") {   // إشارات التدخّل على كرت «جاهز»
       const sb2 = (pk, ico, lbl, c) => { const on = ordKpiFilter === pk; return `<button type="button" class="ord-kc-sub${on ? " on" : ""}" aria-pressed="${on}" onclick="ordSetKpi('${pk}')" title="${esc(lbl)}" aria-label="${esc(lbl)}: ${c}">${ordKcIco(ico)}<span>${esc(lbl.split(" — ")[0])} <bdi>${c}</bdi></span></button>`; };
@@ -3409,7 +3437,7 @@ function renderOrdKPIs() {   // كرت «إجمالي النشطة» ＋ كرت 
     html += card(k, st, ORD_KC_ICO[st] ? st : "other", cnt, ORD_ZID_LABEL[st] || st, "", extra);
   }
   const cf = n(ordConflict);
-  html += card("conflict", cf ? "danger" : "calm", "conflict", cf, "تضارب", "الناقل ألغى، وحالة زد لم تُحدّث");
+  html += card("conflict", cf ? "danger" : "calm", "conflict", cf, "تضارب", "حالة الناقل تخالف حالة زد");
   host.innerHTML = html;
 }
 function renderOrdFilters() {   // منتقي الناقل فقط (شريط الحالة صار شريط الخريطة الملوّن #ordMapFilters)
@@ -3464,10 +3492,11 @@ function renderOrdTable() {
       <td class="mono" dir="ltr">${esc(String(r.order_number != null ? r.order_number : (r.order_id != null ? r.order_id : "—")))}</td>
       <td dir="ltr">${dt}</td>
       <td>${esc(r.customer_city || "—")}</td>
-      <td>${esc(ordZidLabel(r))}${ordConflict(r) ? `<span class="ord-conflict" role="note">⚠ تضارب — الناقل ألغى، وحالة زد لم تُحدّث</span>` : ""}</td>
+      <td>${esc(ordZidLabel(r))}${ordConflict(r) ? `<span class="ord-conflict" role="note">⚠ تضارب — ${esc(ordConflictText(r))}</span>` : ""}</td>
       <td>${(() => { const c = ordShipCat(r), raw = ordShipRawCat(r), lbl = (ORD_SHIP[c] || ORD_SHIP.unknown).label;
-        const tip = raw ? `حالة الشحن: ${lbl}` : `الناقل بلا حالة — اللون من حالة زد (${lbl})`;
-        const txt = (r.shipment_status && String(r.shipment_status).trim()) ? r.shipment_status : "—";
+        const car = ordHasCarrier(r);
+        const tip = car ? `من تتبع الناقل (carrier_status): ${lbl}${r.carrier_checked_at ? " — فُحص " + riyadhDateTime(r.carrier_checked_at) : ""}` : raw ? `حالة الشحن: ${lbl}` : `الناقل بلا حالة — اللون من حالة زد (${lbl})`;
+        const txt = ordShipText(ordShipSrc(r)) || "—";
         return `<span class="ord-ship" title="${esc(tip)}"><span class="ord-cat-dot" style="background:${ordShipColor(c)}" aria-hidden="true"></span>${esc(txt)}<span class="sr-only"> (${esc(lbl)})</span></span>`; })()}</td>
       <td>${esc(r.carrier || "—")}</td>
       <td class="ord-trk-cell">${trk}</td>
