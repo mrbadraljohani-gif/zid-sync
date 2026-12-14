@@ -2317,7 +2317,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "0871a47";
+const APP_VERSION = "97ae546";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -7030,7 +7030,7 @@ function stripNoChangeQty(rows, curQtyOf, keep) {
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i], rawSku = String(r[0]), newQ = Number(r[3]), skuN = normCode(rawSku);
     const cur = normZidQty(curQtyOf(rawSku));
-    if (keep && keep(skuN, cur)) { out.push(r); continue; }
+    if (keep && keep(skuN, cur, rawSku)) { out.push(r); continue; }
     if (Number.isFinite(cur) && Number.isFinite(newQ) && cur === newQ) { dropped++; continue; }
     out.push(r);
   }
@@ -7412,11 +7412,16 @@ function run(reprocess) {
       if (autoUnpub.has(rk)) return;       // عولج مسبقاً (مطابَق-صفر/رخص)
       if (hasVarYesSet.has(rk) || parentOf[rk]) return;            // أب/متغيّر ⇒ يُدار بإجماع الأب لا هنا
       const row = rowByRawSku[rk]; if (!row) return;
-      if (String(row[iPublished]).trim().toLowerCase() !== "yes") return;   // منشور فقط (وإلا فلا داعي)
+      const pubNow = String(row[iPublished]).trim().toLowerCase();
+      // منشور فقط (وإلا فلا داعي) — عدا «غير متوفر»: يُصدَّر No **دائماً** حتى لو قالت المرآة No (قد تكون متقادمة عن زد).
+      // حالة مرآة غير yes/no (فارغة) ⇒ لا صفّ: verifyPrices لا يقبل ""→No.
+      const waitForce = zeroDoor[rk] === "waiting" && pubNow === "no";
+      if (pubNow !== "yes" && !waitForce) return;
       if (iSale >= 0) { const sv = Number(row[iSale]), pv = Number(row[iPrice]); if (Number.isFinite(sv) && sv > 0 && Number.isFinite(pv) && sv >= pv) { saleConflicts.push({ sku: rk, name: iName >= 0 ? (row[iName] || "") : "", newPrice: pv, storedSale: sv, oldPrice: pv }); return; } }   // تعارض تخفيض يمنع إخفاءه ⇒ تخطَّ حمايةً للملف وأظهره في لوحة التعارض ليُعالَج يدوياً في زد
       const pr = [...row]; pr[iPublished] = "No";
       for (let c = 0; c < pr.length; c++) { const s = String(pr[c] == null ? "" : pr[c]); if (s.length > 32767) pr[c] = s.slice(0, 32767); }
       priceRows.push(pr); priceOrig.push(row); priceCount++;
+      if (waitForce) return;   // No على No: صفّ تأكيد لا تحوّل ⇒ خارج autoUnpub/الإخفاء التلقائي وسجلّ النشاط
       autoUnpub.add(rk);
       lastAutoUnpubSimple.push({ sku: rk, name: iName >= 0 ? (row[iName] || "") : "", src: zeroDoor[rk] });   // src: waiting / absent
     });
@@ -7448,7 +7453,8 @@ function run(reprocess) {
     qtyRows = stripHasVar(qtyRows); qtyCount = qtyRows.length - 1;   // فحص نهائي حاسم: لا صف has_variants=Yes في ملف الكميات إطلاقاً
     // فحص نهائي: استبعاد الصفوف بلا تغيير (الجديدة == كمية زد الحالية) — الملف الرئيسي لا يحوي ⏳/🚫 فلا استثناء
     { const curQtyOf = raw => { const row = rowByRawSku[String(raw)]; return row ? row[iQty] : ""; };
-      const nc = stripNoChangeQty(qtyRows, curQtyOf, null); qtyRows = nc.rows; qtyCount = qtyRows.length - 1; noChangeDropped = nc.dropped; }
+      // «غير متوفر» (zeroDoor="waiting") يُصدَّر بـ0 **دائماً** — لا يُسقَط لأن المرآة تقول 0 (قد تكون المرآة متقادمة عن زد).
+      const nc = stripNoChangeQty(qtyRows, curQtyOf, (n, c, raw) => zeroDoor[raw] === "waiting"); qtyRows = nc.rows; qtyCount = qtyRows.length - 1; noChangeDropped = nc.dropped; }
     lastQtyRows = qtyRows; lastPriceRows = priceRows; lastPriceOrig = priceOrig;   // للتنزيل التجريبي (صف واحد أو المحدد) مع التحقق
     const mkBlob = aoa => { const ws = XLSX.utils.aoa_to_sheet(aoa); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sheet1"); return new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); };
     lastZeroRatio = zeroRatio(qtyRows, rows0.length - 1);   // يُقاس كل تشغيل ويُعرض دائماً (فالمستخدم يعرف نطاقه الطبيعي)
