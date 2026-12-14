@@ -1754,7 +1754,15 @@
   #page-orders .ord-map { height: 440px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
   @media (max-width: 860px) { #page-orders .ord-map { height: 320px; } }
   #page-orders .ord-nocoords { margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.9; }
-  #page-orders .ord-nocoords .ord-nc-lbl { color: var(--amber); font-weight: 700; margin-inline-end: 4px; }
+  #page-orders .ord-nc-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 10%, transparent); color: var(--amber); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  #page-orders .ord-nc-btn .ico { width: 15px; height: 15px; }
+  #page-orders .ord-nc-btn .ord-nc-hint { color: var(--muted); font-weight: 600; }
+  #page-orders .ord-nc-btn:hover { border-color: var(--amber); }
+  #page-orders .ord-nc-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  #page-orders .ord-nc-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  #page-orders .ord-nc-list li { color: var(--text); }
+  #page-orders .ord-nc-list li bdi { color: var(--muted); font-family: var(--mono); }
+  #page-orders .ord-nc-err { display: block; color: var(--danger); margin-bottom: 6px; }
   #page-orders .ord-city-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); }
   #page-orders .ord-city-note .ord-city-active b { color: var(--gold-2); }
   #page-orders .leaflet-container { background: #0b1020; font-family: var(--sans); }
@@ -2309,7 +2317,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "0584ef3";
+const APP_VERSION = "c5ac078";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2616,6 +2624,14 @@ db.orders = {
       const { data, error } = await sb.from("zid_orders")
         .select("order_id,order_number,zid_status,shipment_status,carrier,tracking_number,order_total,customer_city,created_at_zid,updated_at_zid,synced_at")
         .order("created_at_zid", { ascending: true }).range(from, from + page - 1);   // الأقدم أولاً (الترتيب الافتراضيّ) ＋ تصفيح حدّ 1000/طلب
+      if (error) throw error; out.push(...(data || [])); if (!data || data.length < page) break; from += page;
+    }
+    return out;
+  },
+  async cityCoords() {   // إحداثيات مدن التوصيل — قراءة فقط (city, lat, lng) · مُصفَّح · 🚫 لا كتابة على الجدول إطلاقاً
+    const out = [], page = 1000; let from = 0;
+    for (;;) {
+      const { data, error } = await sb.from("city_coords").select("city,lat,lng").order("city", { ascending: true }).range(from, from + page - 1);
       if (error) throw error; out.push(...(data || [])); if (!data || data.length < page) break; from += page;
     }
     return out;
@@ -3290,27 +3306,20 @@ function ordCatCount(k, rows) {
   if (k === "__active__") return rows.filter(ordIsActive).length;
   return 0;
 }
-// جدول مدن سعوديّة → إحداثيات. مدينة غير معروفة: 🚫 لا تُرسم (تظهر في «بلا إحداثيات») — صدق لا تخمين موقع.
-const SA_CITY_COORDS = {
-  "الرياض":[24.7136,46.6753],"جدة":[21.4858,39.1925],"مكة":[21.3891,39.8579],"المدينة المنورة":[24.4710,39.6111],
-  "الدمام":[26.4207,50.0888],"الخبر":[26.2794,50.2083],"الظهران":[26.2361,50.0393],"الأحساء":[25.3833,49.5867],
-  "القطيف":[26.5196,49.9961],"الجبيل":[27.0174,49.6225],"الطائف":[21.2703,40.4158],"بريدة":[26.3260,43.9750],
-  "عنيزة":[26.0843,43.9935],"الرس":[25.8693,43.4973],"حائل":[27.5114,41.7208],"تبوك":[28.3838,36.5550],
-  "أبها":[18.2164,42.5053],"خميس مشيط":[18.3000,42.7333],"جازان":[16.8894,42.5706],"نجران":[17.4933,44.1277],
-  "الباحة":[20.0129,41.4677],"بلجرشي":[19.8597,41.5600],"عرعر":[30.9753,41.0381],"سكاكا":[29.9697,40.2064],
-  "القريات":[31.3324,37.3428],"دومة الجندل":[29.8117,39.8686],"طريف":[31.6725,38.6637],"ينبع":[24.0890,38.0618],
-  "أملج":[25.0310,37.2680],"رابغ":[22.7986,39.0349],"محايل":[18.5470,42.0590],"بيشة":[20.0000,42.6000],
-  "القنفذة":[19.1264,41.0789],"الليث":[20.1500,40.2667],"صبيا":[17.1494,42.6256],"أبو عريش":[16.9690,42.8320],
-  "نماص":[19.1500,42.1200],"الخرج":[24.1554,47.3346],"الزلفي":[26.3010,44.8156],"الدوادمي":[24.5070,44.3920],
-  "عفيف":[23.9070,42.9170],"وادي الدواسر":[20.4700,44.7900],"شرورة":[17.4833,47.1167],"حفر الباطن":[28.4342,45.9636],
-  "رأس تنورة":[26.6440,50.1570],
-};
-const SA_CITY_ALIAS = { "المدينة":"المدينة المنورة","المدينه":"المدينة المنورة","مكة المكرمة":"مكة","مكه":"مكة","جيزان":"جازان","الهفوف":"الأحساء","المبرز":"الأحساء","جده":"جدة" };
-function ordCityCoords(name) {
-  const n = String(name == null ? "" : name).trim(); if (!n) return null;
-  if (SA_CITY_COORDS[n]) return SA_CITY_COORDS[n];
-  const a = SA_CITY_ALIAS[n]; return (a && SA_CITY_COORDS[a]) ? SA_CITY_COORDS[a] : null;
+// إحداثيات المدن من جدول public.city_coords (مصدر وحيد — لا جدول مضمَّن ولا تخمين). مدينة غير مطابقة: 🚫 لا تُرسم (تُعدّ في «بلا إحداثيات»).
+let cityCoords = null;          // { "<مفتاح المدينة>": [lat, lng] } — يُجلب مرّة واحدة عند أوّل فتح لصفحة الطلبات
+let cityCoordsErr = "";         // رسالة فشل التحميل (تُعرض بدل رسم صامت ناقص)
+let ordNcOpen = false;          // قائمة «بلا إحداثيات» مفتوحة؟
+function ordCityKey(v) { return String(v == null ? "" : v).trim().replace(/\s+/g, " "); }   // trim ＋ مسافات متعدّدة ⇒ واحدة · 🚫 لا حذف لشرطة/لاحقة
+async function loadCityCoords() {
+  if (cityCoords) return;   // مرّة واحدة فقط (يُعاد المحاولة فقط إن فشلت سابقاً)
+  try {
+    const rows = await db.orders.cityCoords(), m = Object.create(null);
+    for (const r of rows) { const k = ordCityKey(r.city), la = Number(r.lat), ln = Number(r.lng); if (k && Number.isFinite(la) && Number.isFinite(ln)) m[k] = [la, ln]; }
+    cityCoords = m; cityCoordsErr = "";
+  } catch (e) { cityCoords = null; cityCoordsErr = (e && e.message) ? e.message : String(e); }
 }
+function ordCityCoords(name) { const k = ordCityKey(name); return (k && cityCoords && cityCoords[k]) || null; }
 function ordCurve(a, b, bend) {   // Bézier تربيعيّ (منحنٍ) — نقطة تحكّم بإزاحة عموديّة عن المنتصف
   const mlat = (a[0]+b[0])/2, mlng = (a[1]+b[1])/2, dlat = b[0]-a[0], dlng = b[1]-a[1];
   const clat = mlat - dlng*bend, clng = mlng + dlat*bend, pts = []; const N = 24;
@@ -3338,7 +3347,7 @@ async function renderOrders() {
   }
   host.innerHTML = `<div class="hint" style="padding:14px">جارٍ تحميل الطلبات…</div>`;
   try {
-    const [rows, meta] = await Promise.all([db.orders.getAll(), db.orders.meta()]);
+    const [rows, meta] = await Promise.all([db.orders.getAll(), db.orders.meta(), loadCityCoords()]);
     ordRows = rows; ordMeta = meta;
   } catch (e) {
     ordRows = null; renderOrdStatus(); if (kw) kw.style.display = "none"; ordResetMapUI("تعذّر تحميل الطلبات — الخريطة غير متاحة."); renderOrdCityNote();
@@ -3432,7 +3441,7 @@ function ordBaseRows() {   // status+kpi+carrier+search (بلا تصفية ال�
 }
 function ordVisible() {   // جدول = base ＋ تصفية المدينة (من الخريطة)
   let rows = ordBaseRows();
-  if (ordCityFilter) rows = rows.filter(r => String(r.customer_city || "").trim() === ordCityFilter);
+  if (ordCityFilter) rows = rows.filter(r => ordCityKey(r.customer_city) === ordCityFilter);
   return rows;
 }
 function renderOrdTable() {
@@ -3485,9 +3494,22 @@ function renderOrdCityNote() {
 }
 function ordClearCity() { ordCityFilter = ""; renderOrdTable(); renderOrdCityNote(); }
 function ordMapPickCity(name) { ordCityFilter = (ordCityFilter === name ? "" : name); renderOrdTable(); renderOrdCityNote(); }
+let ordLastNoCoords = new Map();
+function renderOrdNoCoords() {   // عدّاد ظاهر «بلا إحداثيات: N» (طلبات) ＋ قائمة المدن غير المطابقة عند الضغط
+  const nc = document.getElementById("ordNoCoords"); if (!nc) return;
+  const nm = ordLastNoCoords, n = [...nm.values()].reduce((a, b) => a + b, 0);
+  const err = cityCoordsErr ? `<span class="ord-nc-err">تعذّر تحميل جدول الإحداثيات (city_coords): ${esc(cityCoordsErr)} — لا يُرسم أي طلب.</span>` : "";
+  if (!n && !err) { nc.innerHTML = ""; nc.style.display = "none"; return; }
+  const ico = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><path d="M4 4l16 16"/></svg>`;
+  const list = [...nm.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ar"));
+  nc.innerHTML = err + (n ? `<button type="button" class="ord-nc-btn" aria-expanded="${ordNcOpen}" aria-controls="ordNoCoordsList" onclick="ordToggleNoCoords()">${ico}<span>بلا إحداثيات: <bdi>${n}</bdi></span><span class="ord-nc-hint">${ordNcOpen ? "إخفاء المدن" : "عرض المدن (" + list.length + ")"}</span></button>` +
+    `<ul class="ord-nc-list" id="ordNoCoordsList"${ordNcOpen ? "" : " hidden"}>${list.map(([c, k]) => `<li><span>${esc(c)}</span> <bdi>${k}</bdi></li>`).join("")}</ul>` : "");
+  nc.style.display = "";
+}
+function ordToggleNoCoords() { ordNcOpen = !ordNcOpen; renderOrdNoCoords(); }
 function ordResetMapUI(msg) {   // عدم الاتصال/الخطأ/الفراغ — رسالة لا خريطة (لا بيانات ملفّقة)
   const mf = document.getElementById("ordMapFilters"); if (mf) mf.innerHTML = "";
-  const nc = document.getElementById("ordNoCoords"); if (nc) { nc.innerHTML = ""; nc.style.display = "none"; }
+  ordLastNoCoords = new Map(); const nc = document.getElementById("ordNoCoords"); if (nc) { nc.innerHTML = ""; nc.style.display = "none"; }
   const mh = document.getElementById("ordMap"); if (mh) { if (ordMap) { try { ordMap.remove(); } catch (e) {} ordMap = null; ordMapLayer = null; } mh.innerHTML = `<div class="hint" style="padding:14px">${esc(msg)}</div>`; }
 }
 async function renderOrdMap() {
@@ -3506,8 +3528,8 @@ async function renderOrdMap() {
   L.circleMarker(ORD_ORIGIN, { radius: 9, color: "#E0A458", weight: 3, fillColor: "#E0A458", fillOpacity: .95 }).addTo(ordMapLayer).bindTooltip("مركز الإرسال — المدينة المنورة", { permanent: true, direction: "top", className: "ord-map-count ord-origin-lbl" });
   const base = ordBaseRows(), groups = new Map(), noCoords = new Map();
   for (const r of base) {
-    const city = String(r.customer_city || "").trim(), coords = ordCityCoords(city);
-    if (!coords) { if (city) noCoords.set(city, (noCoords.get(city) || 0) + 1); continue; }   // 🚫 لا تُرسم بموقع مخترع
+    const city = ordCityKey(r.customer_city), coords = ordCityCoords(city);
+    if (!coords) { const nk = city || "(بلا مدينة)"; noCoords.set(nk, (noCoords.get(nk) || 0) + 1); continue; }   // 🚫 لا تُرسم بموقع مخترع — تُعدّ ظاهرةً
     let g = groups.get(city); if (!g) { g = { name: city, coords, byStatus: new Map(), total: 0, conflicts: 0 }; groups.set(city, g); }
     const s = ordShipCat(r); g.byStatus.set(s, (g.byStatus.get(s) || 0) + 1); g.total++;
     if (ordConflict(r)) g.conflicts++;
@@ -3528,11 +3550,7 @@ async function renderOrdMap() {
     mk.on("click", () => ordMapPickCity(g.name));
   }
   if (bounds.length > 1) { try { ordMap.fitBounds(bounds, { padding: [34, 34], maxZoom: 7 }); } catch (e) {} }
-  const nc = document.getElementById("ordNoCoords");
-  if (nc) {
-    if (noCoords.size) { nc.innerHTML = `<span class="ord-nc-lbl">بلا إحداثيات (لا تُرسم على الخريطة):</span> ` + [...noCoords.entries()].sort((a, b) => b[1] - a[1]).map(([city, c]) => `<span class="ord-nc-item">${esc(city)} <bdi>(${c})</bdi></span>`).join(" · "); nc.style.display = ""; }
-    else { nc.innerHTML = ""; nc.style.display = "none"; }
-  }
+  ordLastNoCoords = noCoords; renderOrdNoCoords();
 }
 function goPage(id, fromHash) {
   if (id === "newuser" && !isOwner()) { if (!fromHash) showToast("🔒 صفحة إنشاء المستخدمين للمالك فقط."); return; }   // حماية إضافية (الرابط مخفي أصلاً)
