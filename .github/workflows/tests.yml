@@ -180,6 +180,18 @@ jobs:
         run: node tests/perf/offset-source.mjs --broken
       - name: G-OFFSET-SOURCE — زيادات الأسعار مصدرها القاعدة (loadConfig بذرة فقط · ترحيل تلقائيّ)
         run: node tests/perf/offset-source.mjs
+      - name: Self-check — حارس G-APP-SETTINGS يرسب حين لا تطغى القاعدة على إعدادات الجهاز
+        run: node tests/perf/app-settings.mjs --broken
+      - name: G-APP-SETTINGS — إعدادات المطابقة المشتركة من القاعدة (قيم القاعدة تُطبَّق · المالك يكتب · قفل غيره · الفشل توقّف لا رجوع للجهاز)
+        run: node tests/perf/app-settings.mjs
+      - name: Self-check — حارس G-SETTINGS-STOP يرسب حين يُزال توقّف run عند فشل تحميل الإعدادات
+        run: node tests/perf/settings-stop.mjs --broken
+      - name: G-SETTINGS-STOP — فشل تحميل app_settings يوقف المطابقة والملفّين (صفر كتابة · رسالة · لا قيم الجهاز)
+        run: node tests/perf/settings-stop.mjs
+      - name: Self-check — حارس G-OPTIONS-OWNER يرسب حين تُركَّب «الخيارات» لغير المالك
+        run: node tests/perf/options-owner-only.mjs --broken
+      - name: G-OPTIONS-OWNER — «الخيارات» و«الزيادات المحفوظة» غير موجودتين في الـDOM لغير المالك (مدخل · صفحة · #options · goPage)
+        run: node tests/perf/options-owner-only.mjs
       - name: Self-check — حارس G-TOTALS يرسب على المطابقة الجزئية (includes)
         run: node tests/totals-filter.mjs --broken
       - name: G-TOTALS — تجاهل صفوف المجاميع بمطابقة تامّة (الأصناف الحقيقية تبقى)

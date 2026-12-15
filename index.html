@@ -669,6 +669,11 @@
   .seg .chip.on { background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #0a1622; font-weight: 800; }
   .lowfields { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); }
   .lowfields .unit { color: var(--muted); white-space: nowrap; }
+  /* سطر مصدر الإعدادات المشتركة (app_settings) ＋ قفلها لغير المالك */
+  .settings-note { margin: 0 2px 10px; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .settings-note:empty { display: none; }
+  .settings-note.warn { color: var(--amber); }
+  .settings .chip:disabled, .settings .opt-num:disabled { opacity: .55; cursor: not-allowed; }
   .lowfields .opt-num { width: 72px; min-width: 0; flex: 0 0 auto; padding: 8px 6px; font-size: 13px; text-align: center; direction: ltr; }   /* يتجاوز padding/font الأساس (input[type=number] أعلى تخصيصاً) الذي كان يقصّ القيمة داخل 62px */
   .hint.mini { font-size: 11.5px; margin: 8px 2px 2px; }
   /* §٤ الأساسي: نحاس مصمت · نصّ #1A1206 · pill · ظلّ نحاسي مخفّف (لا توهّج — خُفِّف في ج) */
@@ -1804,7 +1809,8 @@
       <button type="button" class="side-link" data-page="orders" onclick="goPage('orders')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="m9.5 14 2 2 3.5-4"/></svg></span><span class="sl">مراقبة الطلبات</span></button>
       <button type="button" class="side-link" data-page="sales" onclick="goPage('sales')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span class="sl">شاشة عرض المبيعات</span></button>
       <button type="button" class="side-link" data-page="db" onclick="goPage('db')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 19v-4h-4"/></svg></span><span class="sl">تحديث قاعدة البيانات</span></button>
-      <button type="button" class="side-link" data-page="options" onclick="goPage('options')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 8 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H2a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 3.6 8a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H8a1.6 1.6 0 0 0 1-1.5V2a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V8a1.6 1.6 0 0 0 1.5 1H22a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></span><span class="sl">الخيارات</span></button>
+      <!-- الخيارات للمالك فقط: المدخل والصفحة داخل <template> فلا يدخلان الـDOM إلا للمالك (mountOwnerOnly) -->
+      <template id="tplOptLink"><button type="button" class="side-link" data-page="options" onclick="goPage('options')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 8 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H2a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 3.6 8a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H8a1.6 1.6 0 0 0 1-1.5V2a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V8a1.6 1.6 0 0 0 1.5 1H22a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></span><span class="sl">الخيارات</span></button></template>
       <button type="button" class="side-link" data-page="newuser" onclick="goPage('newuser')"><span class="si"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="sl">مستخدم جديد</span></button>
     </nav>
     <div class="tn-actions">
@@ -2107,9 +2113,11 @@
   </section>
 
   <!-- ============ الصفحة: الخيارات ============ -->
+  <template id="tplOptPage">
   <section class="page" id="page-options">
     <div class="page-head"><span class="ph-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2M12 19.5v2M4.2 7l1.7 1M18.1 16l1.7 1M4.2 17l1.7-1M18.1 8l1.7-1"/></svg></span><div class="ph-txt"><h2>الخيارات</h2><p>تُطبَّق عالمياً على المطابقة في الرئيسية — تغييرها هنا يسري فوراً</p></div></div>
     <div class="card settings">
+      <p id="settingsNote" class="hint settings-note" aria-live="polite"></p>
       <div class="setrow">
         <span class="setlabel">السعر المُرسل إلى زد</span>
         <span class="seg" role="radiogroup" aria-label="السعر المُرسل إلى زد">
@@ -2152,6 +2160,7 @@
       </div>
     </details>
   </section>
+  </template>
 
   <!-- ============ الصفحة: لوحة المبيعات المقدّرة (عرض فقط — مصادرها المخزون وحده) ============ -->
   <section class="page" id="page-sales">
@@ -2326,7 +2335,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "949ec6e";
+const APP_VERSION = "fa14845";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2349,6 +2358,7 @@ let waitingMeta = new Map();      // normCode(skuN) ⇒ {sku الخام, name, m
 let whWasUploaded = false;        // رُفع ملف مخزن فعلاً هذه الدورة (لا تحميل من القاعدة) — يُفعّل عدّ missed_rounds؛ يُستهلك في خطاف الرفع
 let reappearedSet = new Set();     // skuN لأصناف انتظار عاد كودها للمخزن هذا الدور ⇒ «يحتاج قرار» بوسم «توفّر» بلا مطابقة تلقائية (خطاف الرفع — البند ٣)
 let baseHistSet = new Set(), baseWaitSet = new Set();
+let settingsIncomplete = false;   // app_settings: فشل التحميل (أو لم يكتمل بعد في جلسة القاعدة) ⇒ توقّف كامل: لا مطابقة ولا تنزيل ولا قيمة من الجهاز/افتراضيّة
 let histIncomplete = false;   // H1: فشل جلب تاريخ المطابقة الأوّلي من القاعدة ⇒ نحجب التصنيف «غائب» والتنزيل (لا نصفّر بلا تاريخ موثوق). انقطاعٌ لاحق لا يقلبه (نُكمل على المجلوب).
 let lastAbsent = [], lastReactivated = [];   // الغائبون عن الملف + من عاد للتوفر هذه المطابقة
 let lastParentOf = {};   // خريطة المتغيّر→أبيه (تُبنى في run)
@@ -2401,7 +2411,7 @@ let lastHasVarYes = new Set(), lastHvWouldEnter = [];   // أكواد زد has_v
 function stripHasVar(rows) { return (!lastHasVarYes || !lastHasVarYes.size) ? rows : rows.filter((r, i) => i === 0 || !lastHasVarYes.has(String(r[0]))); }
 let testSelected = new Set();                   // أصناف محدّدة لتنزيل ملف اختبار جماعي
 let expSelected = new Set();                     // أصناف محدّدة في المستكشف لإلغاء الربط الدفعيّ (رابط محفوظ فقط)
-try { opts = Object.assign(opts, JSON.parse(localStorage.getItem(OPT_KEY) || "{}")); } catch {}
+try { const _loc = JSON.parse(localStorage.getItem(OPT_KEY) || "{}"); ["lowPrice", "lowQty", "price", "lowzero", "split"].forEach(k => delete _loc[k]); opts = Object.assign(opts, _loc); } catch {}   // الإعدادات الخمسة المشتركة لا تُقرأ من الجهاز إطلاقاً (مصدرها app_settings وحده)
 
 /* ================= Supabase — المرحلة 1: قاعدة الروابط (mappings) هي المصدر الأساسي ================= */
 const SUPA_URL = "https://pfbcyxciqrttukayskkg.supabase.co";
@@ -2455,6 +2465,12 @@ const db = {
     async upsert(sku, value) { const { error } = await sb.from("price_offsets").upsert({ sku: String(sku), value: Math.round(Number(value)) }, { onConflict: "sku" }); if (error) throw error; },
     async remove(sku) { const { error } = await sb.from("price_offsets").delete().eq("sku", String(sku)); if (error) throw error; },
     async bulkUpsert(rows) { if (!rows.length) return; const { error } = await sb.from("price_offsets").upsert(rows.map(r => ({ sku: String(r.sku), value: Math.round(Number(r.value)) })), { onConflict: "sku" }); if (error) throw error; },
+  },
+  // إعدادات المطابقة المشتركة (app_settings) — مصدر واحد لكل الحسابات. RLS: قراءة كل موثّق عدا marketing · كتابة owner فقط.
+  // updated_at/updated_by يختمهما trigger في القاعدة (لا تُرسَل من هنا).
+  settings: {
+    async getAll() { const { data, error } = await sb.from("app_settings").select("key,value,updated_at,updated_by"); if (error) throw error; return data || []; },
+    async set(key, v) { const { error } = await sb.from("app_settings").upsert({ key: String(key), value: { v } }, { onConflict: "key" }); if (error) throw error; },
   },
   // استبعاد من المطابقة (excluded_skus فرديّ + excluded_rules بادئات) — المصدر الوحيد، RLS owner+admin
   excluded: {
@@ -2723,6 +2739,113 @@ async function loadPriceOffsetsFromDB() {
     try { await db.priceOffsets.bulkUpsert(seed); priceOffsets = fromRows(await db.priceOffsets.getAll()); logActivity("offsets_migrated", null, { count: seed.length }); }
     catch (e) { console.warn("price_offsets migrate:", e); priceOffsets = { ...bootLocalOffsets }; }
   } catch (e) { console.warn("price_offsets DB load failed:", e); priceOffsets = { ...bootLocalOffsets }; }
+}
+// ═══ إعدادات المطابقة المشتركة (app_settings) — كانت في localStorage لكل جهاز فاختلف القرار بين حسابين
+// (الدربيل 460038: جهاز يُخفيه «قيمة منخفضة» وآخر يعيد نشره). الآن القاعدة مصدر واحد يطغى على localStorage.
+// المفاتيح الخمسة المؤثّرة في الملفّين فقط (opts.inf ميت لا يُقرأ — خارجها).
+const SHARED_SETTINGS = { low_price: "lowPrice", low_qty: "lowQty", price_basis: "price", lowzero: "lowzero", split: "split" };
+const OPT_TO_SETTING = Object.fromEntries(Object.entries(SHARED_SETTINGS).map(([k, o]) => [o, k]));
+// نفس قيد القاعدة (app_settings_value_chk) — قيمة شاذّة لا تصل run() ولو كُتبت خارج الأداة
+function sharedSettingValid(key, v) {
+  if (key === "low_price") return typeof v === "number" && Number.isFinite(v) && v > 0;
+  if (key === "low_qty") return typeof v === "number" && Number.isInteger(v) && v >= 0;
+  if (key === "price_basis") return v === "incl" || v === "excl" || v === "none";
+  if (key === "lowzero") return v === "on" || v === "off";
+  if (key === "split") return v === "equal" || v === "full";
+  return false;
+}
+// "local" قبل التحميل · "db" المصدر القاعدة · "missing" تعذّر التحميل (الجدول غير منشأ/شبكة/مفتاح ناقص) ⇒ توقّف كامل (settingsIncomplete)
+let settingsSource = "local";
+let settingsMeta = {};   // key → { updated_at, updated_by } للعرض
+function sharedOptsSnapshot() { return JSON.stringify(Object.values(SHARED_SETTINGS).map(k => opts[k])); }
+async function loadAppSettingsFromDB() {
+  if (!sb) return;
+  const before = sharedOptsSnapshot(), wasIncomplete = settingsIncomplete && settingsSource === "missing";
+  try {
+    const rows = await db.settings.getAll();
+    settingsMeta = {};
+    rows.forEach(r => {
+      const optKey = SHARED_SETTINGS[r.key], v = r.value && r.value.v;
+      if (!optKey) return;
+      if (!sharedSettingValid(r.key, v)) { console.warn("app_settings: قيمة غير صالحة تُجوهلت", r.key, v); return; }
+      opts[optKey] = v; settingsMeta[r.key] = { updated_at: r.updated_at, updated_by: r.updated_by };
+    });
+    const missingKeys = Object.keys(SHARED_SETTINGS).filter(k => !(k in settingsMeta));
+    if (missingKeys.length) throw new Error("app_settings ناقص/غير صالح: " + missingKeys.join(", "));   // مفتاح غائب ⇒ لا نكمله بقيمة افتراضيّة
+    settingsSource = "db"; settingsIncomplete = false;
+    // القاعدة صارت المصدر ⇒ أزِل المفاتيح المشتركة من localStorage (لا تعود تُدمَج فتُضلّل جهازاً آخر عند الإقلاع)
+    try { const loc = JSON.parse(localStorage.getItem(OPT_KEY) || "{}"); Object.values(SHARED_SETTINGS).forEach(k => delete loc[k]); localStorage.setItem(OPT_KEY, JSON.stringify(loc)); } catch {}
+  } catch (e) {
+    // 🚨 توقّف كامل (قرار بدر): لا قيمة من الجهاز ولا افتراضيّة — run والتنزيل محجوبان حتى ينجح التحميل
+    settingsSource = "missing"; settingsIncomplete = true; console.warn("app_settings DB load failed — أُوقفت المطابقة والتنزيل:", e);
+    applyOpts(); renderSettingsNote();
+    const resX = document.getElementById("result"); if (resX && resX.style.display === "block") showSettingsIncomplete();
+    return;
+  }
+  applyOpts(); renderSettingsNote();
+  // تغيّر إعداد من حساب آخر (عودة التبويب/قبل التشغيل) أو تعافٍ من توقّف ⇒ أعِد بناء الملفّين على القيم المشتركة
+  const res = document.getElementById("result");
+  if ((sharedOptsSnapshot() !== before || wasIncomplete) && res && res.style.display === "block" && stData && whRows) run(true);
+}
+// إعادة تحميل الإعدادات المشتركة (عودة التبويب · قبل كل run): طلب واحد في الطيران (لا تكدّس)، وفقط لجلسة حمّلتها من القاعدة
+// (أو فشلت فيها — للتعافي). "local" = لم تبدأ جلسة القاعدة بعد ⇒ لا شيء. إعادة البناء عند التغيّر داخل loadAppSettingsFromDB.
+let settingsLoading = null;
+function refreshSharedSettings() {
+  if (!sb || settingsSource === "local") return Promise.resolve();
+  if (!settingsLoading) settingsLoading = loadAppSettingsFromDB().catch(e => console.warn("app_settings refresh:", e)).finally(() => { settingsLoading = null; });
+  return settingsLoading;
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshSharedSettings(); });
+// رسالة التوقّف: ماذا · لماذا · ما العمل — وتعطيل زرّي التنزيل (نمط showHistIncomplete)
+function showSettingsIncomplete() {
+  showErr("");
+  const vm = document.getElementById("verifyMsg");
+  if (vm) { vm.className = "verify-fail"; vm.style.display = "block"; vm.textContent = "⚠ تعذّر تحميل «إعدادات المطابقة المشتركة» (حدّ القيمة المنخفضة · أساس السعر · التوزيع) من القاعدة. أوقفتُ المطابقة والتنزيل كلياً: لا تعمل الأداة بإعدادات الجهاز ولا بقيم افتراضيّة، لأن ذلك قد يُخرج ملفّين مختلفين بين حسابين. حدّث الصفحة (Cmd+Shift+R)؛ وإن تكرّر فتحقّق أن جدول app_settings موجود وفيه المفاتيح الخمسة."; }
+  ["dlQty", "dlPrice"].forEach(id => { const el = document.getElementById(id); if (el) { el.removeAttribute("href"); el.classList.add("disabled"); } });
+  const res = document.getElementById("result"); if (res) res.style.display = "block";
+}
+function blockedSettings() {   // true ⇒ العملية محجوبة (مع توست) لأن الإعدادات المشتركة غير محمّلة
+  if (!settingsIncomplete) return false;
+  showToast("⚠ إعدادات المطابقة المشتركة لم تُحمَّل من القاعدة — التنزيل موقوف. حدّث الصفحة.");
+  return true;
+}
+// الكتابة: القاعدة أوّلاً ثم الذاكرة (كبقية القرارات). يعيد true إن تغيّرت القيمة فعلاً.
+// المصدر غير القاعدة (local/missing) ⇒ رفض (لا كتابة في localStorage بديلاً — القاعدة المصدر الوحيد).
+async function saveSharedSetting(optKey, val) {
+  const key = OPT_TO_SETTING[optKey];
+  if (!key) return false;
+  if (settingsSource !== "db") { showToast("⚠ الإعدادات المشتركة لم تُحمَّل من القاعدة — لا يمكن تغييرها الآن. حدّث الصفحة."); return false; }   // لا كتابة محلية بديلة
+  // استثنِ المسموح لا تعدّد الممنوع: أيّ دور محمَّل غير المالك ممنوع (RLS هو الحاجز الفعليّ؛ null ⇒ نترك القاعدة تقرّر)
+  if (myRole != null && myRole !== "owner") { showToast("🔒 هذا الإعداد مشترك بين كل الحسابات — يغيّره المالك فقط."); return false; }
+  if (!sharedSettingValid(key, val)) { showToast("✗ قيمة غير صالحة لهذا الإعداد — لم يتغيّر شيء."); return false; }
+  const prev = opts[optKey];
+  try {
+    requireOnline();
+    await db.settings.set(key, val);
+  } catch (e) { if (e && e.message !== "db-offline") { try { dbFail(e); } catch {} } return false; }
+  opts[optKey] = val;
+  settingsMeta[key] = { updated_at: new Date().toISOString(), updated_by: authSession && authSession.user ? authSession.user.id : null };
+  logActivity("setting_changed", null, { key, before: prev, after: val });
+  renderSettingsNote();
+  return true;
+}
+// سطر المصدر في «الخيارات» ＋ قفل الأدوات لغير المالك حين المصدر القاعدة
+function renderSettingsNote() {
+  const el = document.getElementById("settingsNote");
+  const lock = settingsSource === "db" && myRole != null && myRole !== "owner";
+  document.querySelectorAll('#page-options .settings .chip[data-group], #lowPriceInp, #lowQtyInp').forEach(c => { c.disabled = lock; c.setAttribute("aria-disabled", lock ? "true" : "false"); });
+  if (!el) return;
+  if (settingsSource === "db") {
+    const ts = Object.values(settingsMeta).map(m => Date.parse(m && m.updated_at)).filter(Number.isFinite);
+    const last = ts.length ? ` · آخر تعديل ${relTime(new Date(Math.max(...ts)).toISOString())}` : "";
+    el.className = "hint settings-note" + (lock ? " locked" : "");
+    el.innerHTML = lock
+      ? `${ic("lock")} إعدادات مشتركة بين كل الحسابات — يغيّرها المالك فقط، وتصل إلى هذا الجهاز عند تحديث الصفحة أو العودة إلى التبويب${last}`
+      : `${ic("lock")} إعدادات مشتركة بين كل الحسابات — أي تغيير هنا يصل إلى بقيّة الأجهزة عند تحديث الصفحة أو العودة إلى التبويب${last}`;
+  } else if (settingsSource === "missing") {
+    el.className = "hint settings-note warn";
+    el.innerHTML = `⚠ تعذّر تحميل الإعدادات المشتركة من القاعدة — المطابقة والتنزيل موقوفان، ولا تُستعمل إعدادات هذا الجهاز. حدّث الصفحة.`;
+  } else { el.className = "hint settings-note"; el.textContent = ""; }
 }
 // H2: كتابة زيادة السعر في القاعدة أوّلاً ثم الذاكرة (كبقية القرارات — RLS تحكم owner/admin). value=0 ⇒ حذف.
 async function dbSaveOffset(skuN, value) {
@@ -3218,6 +3341,22 @@ function applyRoleUI() {
   else if (!owner && (curId === "newuser" || (curId === "sales" && !canSeeSales()) || (curId === "orders" && !canSeeOrders()))) goPage("home");
   const rb = document.getElementById("roleBadge"); if (rb) rb.textContent = myRole ? ("👤 " + roleLabel(myRole)) : "";
   renderSideUser();   // الدور صار في قائمة المستخدم العلويّة — حدّثه فور تحميله
+  mountOwnerOnly();       // «الخيارات»: تُركَّب في الـDOM للمالك فقط وتُنزَع لغيره
+  renderSettingsNote();   // قفل الإعدادات المشتركة لغير المالك يتبع الدور
+}
+// «الخيارات» للمالك فقط — **لا تدخل الـDOM لغيره** (لا إخفاء ولا تعطيل): المدخل والصفحة محفوظان في
+// <template id="tplOptLink"/"tplOptPage"> (محتوى template ليس في المستند)، ويُستنسخان قبل القالب للمالك فقط.
+// غير المالك — ومنه الدور غير المحمَّل بعد (null) — يُنزَعان إن كانا مركّبين (تبدّل الحساب/الخروج).
+function mountOwnerOnly() {
+  const own = isOwner();
+  [["tplOptLink", '.side-link[data-page="options"]'], ["tplOptPage", "#page-options"]].forEach(([tid, sel]) => {
+    const tpl = document.getElementById(tid); if (!tpl) return;
+    const live = document.querySelector(sel);
+    if (own && !live) tpl.parentNode.insertBefore(tpl.content.cloneNode(true), tpl);
+    else if (!own && live) live.remove();
+  });
+  if (own) applyOpts();   // الصفحة رُكّبت للتوّ ⇒ زامِن أزرارها وحقليها مع opts
+  else if (document.querySelector(".page.active") == null) goPage("home", true);   // كان على «الخيارات» فنُزعت
 }
 function pickSignupRole(btn) {
   document.querySelectorAll("#page-newuser .su-seg .chip").forEach(c => { c.classList.remove("on"); c.setAttribute("aria-checked", "false"); });
@@ -3596,6 +3735,7 @@ function goPage(id, fromHash) {
   if (id === "newuser" && !isOwner()) { if (!fromHash) showToast("🔒 صفحة إنشاء المستخدمين للمالك فقط."); return; }   // حماية إضافية (الرابط مخفي أصلاً)
   if (id === "sales" && !canSeeSales()) { if (!fromHash) showToast("🔒 شاشة عرض المبيعات لغير المصرّح."); return; }   // admin/viewer محجوبان (RLS يعيد 0 أيضاً)
   if (id === "orders" && !canSeeOrders()) { if (!fromHash) showToast("🔒 مراقبة الطلبات للمالك والأدمن."); return; }   // marketing/viewer محجوبان (RLS يعيد 0 أيضاً)
+  if (id === "options" && !isOwner()) { if (!fromHash) showToast("🔒 الخيارات للمالك فقط."); return; }   // الصفحة غير مركّبة لغيره أصلاً (mountOwnerOnly)
   if (myRole === "marketing" && id !== "sales") { return goPage("sales", fromHash); }   // تسويق: شاشة المبيعات فقط
   const cur = document.querySelector(".page.active");
   const changed = !cur || cur.id !== "page-" + id;   // هل تغيّرت الصفحة فعلاً؟ (يحكم التمرير للأعلى في آخر الدالّة)
@@ -3627,6 +3767,7 @@ function routeFromHash() {
   let id = HASH_PAGE[location.hash.replace(/^#/, "").toLowerCase()] || "home";
   if (id === "newuser" && !isOwner()) id = "home";
   if (id === "orders" && !canSeeOrders()) id = "home";   // #orders محفوظ لغير المصرّح ⇒ الرئيسية صامتاً
+  if (id === "options" && !isOwner()) id = "home";       // #options لغير المالك ⇒ الرئيسية صامتاً (الصفحة غير مركّبة)
   goPage(id, true);
 }
 function onHashChange() { routeFromHash(); }
@@ -3692,6 +3833,7 @@ const ACT_META = {
   qty_zeroed: { ic: "hourglass", cl: "ico-warn", t: "تصفير الكمية" }, republished: { ic: "spark", cl: "ico-ok", t: "إعادة نشر" },
   unpublished: { ic: "ban", cl: "ico-bad", t: "إخفاء (إلغاء نشر)" }, price_changed: { ic: "info", cl: "ico-info", t: "تغيّر السعر" },
   returned_stock: { ic: "↩", cl: "ico-ok", t: "عاد للمخزن" }, link_added_batch: { ic: "link2", cl: "ico-info", t: "ربط دفعيّ" },
+  setting_changed: { ic: "lock", cl: "ico-info", t: "تغيير إعداد مشترك" },   // app_settings (details: key · before · after)
 };
 function relTime(iso) {
   const t = Date.parse(iso); if (!Number.isFinite(t)) return "—";   // وقت غائب/غير قابل للتحليل ⇒ «—» لا فراغ (الفراغ يُقرأ عطل عرض)
@@ -5037,6 +5179,7 @@ document.addEventListener("keydown", trapLoginFocus);
 
 // تحميل الروابط من القاعدة واعتمادها مصدر الحقيقة؛ عند الفشل ⇒ وضع عدم الاتصال (قراءة محلية، منع الكتابة)
 async function loadMappingsFromDB() {
+  if (settingsSource !== "db") settingsIncomplete = true;   // جلسة قاعدة بلا إعدادات مشتركة محمّلة بعد ⇒ run محجوب حتى تُحمَّل (لا نافذة تعمل فيها الأداة بقيم الجهاز/الافتراضية)
   try {
     const rows = await db.mappings.getAll();
     dbOnline = true; dbMappings = rows;
@@ -5049,6 +5192,7 @@ async function loadMappingsFromDB() {
     await loadWaitingFromDB();   // قائمة الانتظار من القاعدة (تستبدل الذاكرة) — تتزامن بين الأجهزة
     await loadMatchedHistoryFromDB();   // H1: تاريخ المطابقة — المصدر الوحيد (يستبدل الذاكرة؛ فشل ⇒ histIncomplete)
     await loadPriceOffsetsFromDB();     // H2: زيادات الأسعار — المصدر الوحيد (يستبدل الذاكرة؛ يرحّل البذرة إن كانت القاعدة فارغة)
+    await loadAppSettingsFromDB();       // إعدادات المطابقة المشتركة (حدّا قيمة منخفضة · أساس السعر · التوزيع) — تطغى على localStorage
     await loadExclusionsFromDB();        // الاستبعاد من المطابقة — من القاعدة؛ ثمّ أعِد فلترة stData إن كان محمّلاً
     applyExclusions();
     renderOffsetsList();
@@ -5941,22 +6085,27 @@ function verifyPrices(rows, orig, H, allowUnpub) {
   return { ok: true, cols: oh.length };
 }
 
-function setOpt(btn) {
-  const g = btn.dataset.group;
-  document.querySelectorAll(`[data-group=${g}]`).forEach(b => { b.classList.remove("on"); b.setAttribute("aria-checked", "false"); });
-  btn.classList.add("on"); btn.setAttribute("aria-checked", "true");
-  opts[g] = btn.dataset.v;
-  localStorage.setItem(OPT_KEY, JSON.stringify(opts));
-  syncAbsentWarn();
-  if ((g === "absent" || g === "lowzero" || g === "split") && document.getElementById("result").style.display === "block") run(true);   // أعِد بناء الملفين فوراً
+// الإعدادات الخمسة مشتركة (app_settings): تُكتب في القاعدة أوّلاً عبر saveSharedSetting؛ الرفض/الفشل ⇒ الواجهة تعود للقيمة الفعليّة (applyOpts).
+async function setOpt(btn) {
+  const g = btn.dataset.group, v = btn.dataset.v;
+  if (opts[g] === v) { applyOpts(); return; }
+  const changed = await saveSharedSetting(g, v);
+  applyOpts();   // يعكس opts الفعليّة (تعود الأزرار إن رُفض التغيير)
+  // كل الثلاثة تغيّر الملفّين (price كان لا يعيد البناء فيبقى الملفّان على الإعداد القديم حتى المطابقة التالية — أُصلح)
+  if (changed && (g === "price" || g === "lowzero" || g === "split") && document.getElementById("result").style.display === "block") run(true);
 }
-function setLowThreshold() {
+async function setLowThreshold() {
   const p = Math.round(Number((document.getElementById("lowPriceInp") || {}).value) || 0);
   const q = Math.round(Number((document.getElementById("lowQtyInp") || {}).value) || 0);
-  opts.lowPrice = p > 0 ? p : 400;
-  opts.lowQty = Number.isFinite(q) && q >= 0 ? q : 3;
-  localStorage.setItem(OPT_KEY, JSON.stringify(opts));
-  if (document.getElementById("result").style.display === "block") run(true);
+  const np = p > 0 ? p : 400, nq = Number.isFinite(q) && q >= 0 ? q : 3;
+  const tried = [];   // { lbl, want, ok, now }
+  if (np !== opts.lowPrice) { const ok = await saveSharedSetting("lowPrice", np); tried.push({ lbl: "حدّ السعر", want: np, ok, now: opts.lowPrice }); }
+  if (nq !== opts.lowQty) { const ok = await saveSharedSetting("lowQty", nq); tried.push({ lbl: "حدّ الكمية", want: nq, ok, now: opts.lowQty }); }
+  applyOpts();   // يعيد الحقلين للقيمة الفعليّة إن رُفض التغيير
+  const saved = tried.filter(t => t.ok), failed = tried.filter(t => !t.ok);
+  // نجاح جزئيّ ⇒ رسالة صريحة بما حُفظ وما لم يُحفظ (الحقلان عادا للقيم الفعليّة أعلاه)
+  if (saved.length && failed.length) showToast("⚠ حُفظ " + saved.map(t => `${t.lbl} (${t.now})`).join(" · ") + " — ولم يُحفظ " + failed.map(t => `${t.lbl} (بقي ${t.now} لا ${t.want})`).join(" · ") + ". أعد المحاولة.");
+  if (saved.length && document.getElementById("result").style.display === "block") run(true);
 }
 function syncAbsentWarn() {
   /* §الدفعة٥: حُذف خيار «الأصناف الغائبة» — التصفير قاعدة ثابتة، فلا تحذير مشروط. */
@@ -5965,7 +6114,8 @@ function syncAbsentWarn() {
 // مزامنة أزرار الخيارات مع القيم المحفوظة
 function applyOpts() {
   document.querySelectorAll(".chip[data-group]").forEach(b => {
-    b.classList.toggle("on", opts[b.dataset.group] === b.dataset.v);
+    const on = opts[b.dataset.group] === b.dataset.v;
+    b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false");
   });
   const lp = document.getElementById("lowPriceInp"); if (lp) lp.value = opts.lowPrice;
   const lq = document.getElementById("lowQtyInp"); if (lq) lq.value = opts.lowQty;
@@ -6947,6 +7097,7 @@ function showHistIncomplete() {
 async function runFromDB() {
   showErr("");
   if (blockedOffline()) return;   // بلا اتصال ⇒ المطابقة معطّلة
+  await refreshSharedSettings();  // «طابق وأنشئ»: الإعدادات المشتركة تُقرأ قبل المطابقة الكاملة (فشلها ⇒ run يتوقّف)
   if (!mergeWh) {
     if (invDbAvailable()) { showToast("⏳ تحميل المخزن من القاعدة…"); try { await loadInventoryFromDB(); } catch (e) { showErr("تعذّر جلب المخزن: " + (e.message || e)); return; } }
     else { showErr("لا يوجد مخزن — ارفع «ملف المستودع» من صفحة «🔄 تحديث قاعدة البيانات»."); goPage("db"); return; }
@@ -7081,6 +7232,7 @@ function rebuildFamilyIndex() { famIndex = (stData && stData.rows && stData.head
 
 function run(reprocess) {
   showErr("");
+  refreshSharedSettings();   // قبل كل تشغيل: أعِد قراءة الإعدادات المشتركة (في الخلفية؛ تغيّرها ⇒ إعادة بناء الملفّين تلقائياً)
   setBusy("result", true); setBusy("runBtn", true);   // تُرفع في finally مهما كانت النتيجة
   // بيانات زد لم تُعتمد بعد؟ إن كانت في القاعدة اعتمدها تلقائياً (ستعيد الاستدعاء)، وإلا نبّه المستخدم
   if (!stData) {
@@ -7091,6 +7243,7 @@ function run(reprocess) {
   if (invMergeIncomplete()) { showInvIncomplete(); setBusy("result", false); setBusy("runBtn", false); return; }
   // ⚠ H1: تاريخ المطابقة لم يُجلَب من القاعدة (فشل الجلب الأوّلي) ⇒ لا نصنّف «غائباً» ولا نصفّر بلا تاريخ موثوق — توقّف وحدّث.
   if (histIncomplete) { showHistIncomplete(); setBusy("result", false); setBusy("runBtn", false); return; }
+  if (settingsIncomplete) { showSettingsIncomplete(); setBusy("result", false); setBusy("runBtn", false); return; }   // app_settings غير محمّل ⇒ لا مطابقة بقيم الجهاز/الافتراضية
   try {
     const whIndex = {};
     for (const r of whRows) {
@@ -7477,7 +7630,7 @@ function run(reprocess) {
     const vm = document.getElementById("verifyMsg");
     const wireDl = (id, ok, aoa, count, reason) => {
       const el = document.getElementById(id);
-      if (ok && count > 0 && dbOnline && !invMergeIncomplete() && !histIncomplete) {   // بلا اتصال · موحّد مبتور · تاريخ ناقص ⇒ لا تنزيل (🚫 لا يُقفَل بموقع لم يُرفع اليوم — تراجع مقصود بأمر بدر)
+      if (ok && count > 0 && dbOnline && !invMergeIncomplete() && !histIncomplete && !settingsIncomplete) {   // بلا اتصال · موحّد مبتور · تاريخ ناقص ⇒ لا تنزيل (🚫 لا يُقفَل بموقع لم يُرفع اليوم — تراجع مقصود بأمر بدر)
         el.href = URL.createObjectURL(mkBlob(aoa)); el.classList.remove("disabled");
         el.onclick = ev => {
           if (id === "dlQty" && (!absentZeroGateOk(lastZeroRatio) || !zeroGateOk(lastZeroRatio))) { ev.preventDefault(); return false; }   // ②-ب (updated=0 ∧ غيابيّ) ثم ② (نسبة 60%) — أيّهما يوقف يمنع
@@ -8250,6 +8403,7 @@ function toggleAllTest() {
 // تنزيل ملفَي اختبار للأصناف المحددة معاً: الكميات + الأسعار (بالأسعار النهائية شاملة الزيادات وتعديلات النشر)
 function downloadSelected() {
   if (blockedOffline()) return;
+  if (blockedSettings()) return;   // app_settings غير محمّل ⇒ لا ملفّ تجربة أيضاً
   if (invMergeIncomplete()) { showToast("⚠ الموحّد ناقص — أعِد التحميل (طابق وأنشئ / حدّث الصفحة) قبل التنزيل."); return; }   // منع صريح على أزرار التجربة أيضاً
   if (!testSelected.size) { showErr("حدّد صنفاً واحداً على الأقل من القائمة أولاً."); return; }
   const iSkuP = stData.header.indexOf("sku");
@@ -8297,6 +8451,7 @@ function downloadSelected() {
 // تنزيل ملف اختبار يحوي هذا المنتج وحده — ملف لكل نوع تغيّر (الكميات و/أو الأسعار) ليُجرَّب المساران في زد
 function downloadOne(skuN) {
   if (blockedOffline()) return;
+  if (blockedSettings()) return;   // app_settings غير محمّل ⇒ لا ملفّ تجربة أيضاً
   if (invMergeIncomplete()) { showToast("⚠ الموحّد ناقص — أعِد التحميل (طابق وأنشئ / حدّث الصفحة) قبل التنزيل."); return; }   // منع صريح على أزرار التجربة أيضاً
   const target = normCode(skuN);
   const iSkuP = stData.header.indexOf("sku");

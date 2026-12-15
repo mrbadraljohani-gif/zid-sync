@@ -5,7 +5,10 @@
 //   ③ invStaleMsg تنبيه إعلاميّ يسمّي المواقع والتاريخ (🚫 لا «أوقفتُ التنزيل»).
 //   ④ 🚫 التنزيل غير مقفول بـstaleLocs (شرط wireDl القديم) · #invStaleNote موجود · لا توست منع في أزرار التجربة.
 //   ⑤ توحيد المصدر: invStaleToday وrenderSalesLastUp يقرآن نفس خريطة salesUploadsLatest ⇒ لا تناقض.
-// --broken: يُعاد قفل wireDl بـstaleLocs ⇒ شرط الفتح يختفي ⇒ يرسب.
+//   ④ يُفحص بالمعنى لا بالنصّ: سطر شرط الفتح في wireDl يُفكَّك إلى حدوده (&&) — يجب أن يضمّ كل حدود الأمان
+//      المطلوبة (بأي ترتيب) ولا يضمّ أي حدّ «لم تُرفع اليوم» (stale). مرساة النصّ الحرفي السابقة رسبت زوراً
+//      حين أُضيف حدّ أمان مشروع (!settingsIncomplete).
+// --broken: يُعاد قفل wireDl بـstaleLocs ⇒ حدّ stale في شرط الفتح ⇒ يرسب.
 // ============================================================================
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -14,15 +17,42 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BROKEN = process.argv.includes("--broken");
-const OPEN_COND = "if (ok && count > 0 && dbOnline && !invMergeIncomplete() && !histIncomplete) {";
+// حدود الأمان اللازمة في شرط فتح التنزيل (بأي ترتيب) — إضافة حدّ أمان جديد مشروعة، وحذف أيٍّ منها عطل
+const REQUIRED_CONDS = ["ok", "count > 0", "dbOnline", "!invMergeIncomplete()", "!histIncomplete", "!settingsIncomplete"];
+// يُرجع { line, conds } لسطر «if (ok && …) {» داخل wireDl، أو null إن لم يوجد
+function openCond(src) {
+  const start = src.indexOf("const wireDl = (");
+  if (start < 0) return null;
+  const body = src.slice(start, start + 4000);
+  const line = body.split("\n").find(l => /^\s*if \(ok &&/.test(l));
+  if (!line) return null;
+  const code = line.split("//")[0];
+  const m = code.match(/if \((.*)\)\s*\{\s*$/);
+  if (!m) return null;
+  return { line: line.trim(), conds: m[1].split("&&").map(c => c.trim()).filter(Boolean) };
+}
+// مشاكل شرط الفتح: حدّ لازم ناقص · أو قفل بـ«لم تُرفع اليوم»
+function openCondIssues(src) {
+  const oc = openCond(src);
+  if (!oc) return ["④ لم أجد سطر شرط الفتح في wireDl (if (ok && …) {)"];
+  const out = [];
+  const missing = REQUIRED_CONDS.filter(c => !oc.conds.includes(c));
+  if (missing.length) out.push("④ شرط فتح wireDl ينقصه حدّ أمان: " + missing.join(" · ") + " — الشرط: " + oc.conds.join(" && "));
+  const stale = oc.conds.filter(c => /stale/i.test(c));
+  if (stale.length) out.push("④ التنزيل مقفول بـ«لم تُرفع اليوم»: " + stale.join(" · "));
+  return out;
+}
 let html = readFileSync(process.env.HTML_PATH || join(root, "index.html"), "utf8").replace(/\r\n/g, "\n");
 if (BROKEN) {
-  if (!html.includes(OPEN_COND)) { console.error("✗ (--broken) لم أجد شرط الفتح"); process.exit(2); }
-  html = html.replace(OPEN_COND, "const staleLocs2 = 1; if (ok && count > 0 && dbOnline && !invMergeIncomplete() && !histIncomplete && !staleLocs2) {");   // يعيد القفل (العطل)
+  const oc = openCond(html);
+  if (!oc) { console.error("✗ (--broken) لم أجد شرط الفتح"); process.exit(2); }
+  const relocked = oc.line.replace(/\)\s*\{/, " && !staleLocs2) {");
+  if (relocked === oc.line) { console.error("✗ (--broken) لم يُطبَّق الحقن"); process.exit(2); }
+  html = html.replace(oc.line, "const staleLocs2 = 1;\n      " + relocked);   // يعيد القفل (العطل) — التصريح في سطر مستقلّ فيبقى سطر الشرط قابلاً للتحليل
 }
 const staticFails = [];
 if (!BROKEN) {
-  if (!html.includes(OPEN_COND)) staticFails.push("④ شرط فتح wireDl تغيّر (قد يكون أُقفِل)");
+  staticFails.push(...openCondIssues(html));
   if (!html.includes('id="invStaleNote"')) staticFails.push("④ عنصر #invStaleNote غير موجود");
   if (/showToast\([^)]*مواقع لم تُرفع اليوم/.test(html)) staticFails.push("④ توست منع «لم تُرفع اليوم» ما زال في أزرار التجربة");
   if (!/function invStaleToday\(latest\)/.test(html)) staticFails.push("① invStaleToday لا يأخذ خريطة (لم يُوحّد على sales_uploads)");
@@ -62,8 +92,10 @@ const res = await p.evaluate(() => {
 await b.close();
 
 if (BROKEN) {
-  if (!html.includes(OPEN_COND)) { console.log("✅ (--broken) G-INV-COMPLETE مسك العطل: التنزيل أُقفِل (شرط الفتح اختفى)."); process.exit(0); }
-  console.error("✗ (--broken) شرط الفتح باقٍ — لا أسنان."); process.exit(1);
+  const iss = openCondIssues(html);
+  if (iss.some(m => m.includes("stale") || m.includes("لم تُرفع اليوم"))) { console.log("✅ (--broken) G-INV-COMPLETE مسك العطل: " + iss.find(m => /stale|لم تُرفع اليوم/.test(m))); process.exit(0); }
+  if (iss.length) { console.error("✗ (--broken) رسب لسبب آخر لا للقفل (الحقن معيب): " + iss[0]); process.exit(1); }
+  console.error("✗ (--broken) شرط الفتح بلا قفل stale رغم الحقن — لا أسنان."); process.exit(1);
 }
 const fails = [...staticFails];
 if (errs.length) fails.push("أخطاء JS: " + errs.join(" | "));
@@ -77,4 +109,4 @@ if (/أوقفت|أوقفتُ|لا تنزيل/.test(res.msg1)) fails.push(`③ ا
 if (!res.sameSource) fails.push("⑤ invStaleToday وكتلة «آخر رفعة» لا يتطابقان في المصدر (sales_uploads)");
 if (res.miss2.length !== 0) fails.push(`كل المواقع اليوم لكنّ الناقص غير فارغ: ${JSON.stringify(res.miss2)}`);
 if (fails.length) { console.error("✗ G-INV-COMPLETE:\n  " + fails.join("\n  ")); process.exit(1); }
-console.log("✅ G-INV-COMPLETE: invStaleToday من sales_uploads (موحّد مع الكتلة) · الخضرة/جدة ناقصتان · الحراج مستثنى · تنبيه لا قفل · #invStaleNote موجود · كل المواقع اليوم ⇒ فارغ.");
+console.log("✅ G-INV-COMPLETE: invStaleToday من sales_uploads (موحّد مع الكتلة) · الخضرة/جدة ناقصتان · الحراج مستثنى · تنبيه لا قفل (شرط الفتح يضمّ حدود الأمان الستّة بلا stale) · #invStaleNote موجود · كل المواقع اليوم ⇒ فارغ.");

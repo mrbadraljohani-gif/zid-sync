@@ -152,7 +152,7 @@ try {
     { id: "updated", prep: "goPage('home'); currentFilter='updated'; renderDetail();" },          // جدول «تم تحديثه» + شاراته (pub/reap/zero)
     { id: "explorer", prep: "goPage('home'); currentFilter='explorer'; renderDetail();" },        // المستكشف الشامل + شاراته + فلاتره
     { id: "inventory", prep: "goPage('inventory')" },                                            // المخزون: بطاقات الحالة · الدمج · KPI · بصمة · سجل
-    { id: "options", prep: "goPage('options')" },
+    { id: "options", prep: "myRole='owner'; mountOwnerOnly(); goPage('options');" },   // الخيارات للمالك فقط (لا تُركَّب لغيره) — بدون دور المالك كان المشهد يسقط صامتاً على الرئيسية
     { id: "toast", prep: "goPage('home'); showToast('توست اختبار — رسالة تأكيد نسبياً طويلة لقياس التباين على خلفية التوست');" },
     { id: "notif", prep: "goPage('home'); try{ toggleActivityPanel(); }catch(e){}" },             // لوحة الإشعارات المنبثقة
     { id: "ghmenu", prep: "goPage('inventory'); try{ openGhMenu(); }catch(e){}" },                 // قائمة الحفظ في الريبو المنبثقة (في صفحة المخزون)
@@ -172,6 +172,7 @@ try {
       await page.goto("http://127.0.0.1:" + port + "/", { waitUntil: "load" });
       if (sc.sales) { await page.evaluate(SALES_SETUP, sc.sales); }
       else { await page.evaluate(SETUP, CFG); await page.evaluate(p => { try { (0, eval)(p); } catch (e) {} }, sc.prep); }
+      if (sc.id === "options" && !(await page.evaluate(() => !!document.querySelector("#page-options.active")))) fails.push(`@${w}px [options] الصفحة لم تُركَّب/تُفتح — المشهد لا يقيس الخيارات (سقط على صفحة أخرى)`);
       if (BROKEN && sc.id === "home") await page.evaluate(() => { const s = document.createElement("style"); s.textContent = ".mc-sub, .mc-sub b { color: #4b4b52 !important; }"; document.head.appendChild(s); });
       // أسنان الفاتح: نصّ شبه-أبيض على الأرض الفاتحة ⇒ يثبت أنّ مشهد الفاتح يُقاس فعلاً (لا يُقبَل النصّ الخفيّ)
       if (BROKEN && sc.id === "sales-light") await page.evaluate(() => { const s = document.createElement("style"); s.textContent = "#page-sales.sales-light .s4-tbl td, #page-sales.sales-light .s4-tbl th, #page-sales.sales-light .s4-tab { color: #ECE5D7 !important; }"; document.head.appendChild(s); });
