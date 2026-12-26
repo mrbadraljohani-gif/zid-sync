@@ -1502,6 +1502,10 @@
     background: linear-gradient(180deg, color-mix(in srgb, var(--green) 16%, transparent), color-mix(in srgb, var(--green) 6%, transparent)); border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); color: var(--text); cursor: pointer; transition: transform .15s, box-shadow .15s; }
   .dl-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px color-mix(in srgb, var(--green) 30%, transparent); }
   .dl-card.disabled { opacity: .45; pointer-events: none; filter: grayscale(.45); }
+  .zpush { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .zpush-note { color: var(--muted); font-size: 13px; min-width: 0; flex: 1 1 220px; }
+  .zpush-note.warn { color: var(--amber); }
+  .zpush-note.bad { color: var(--danger); }
   .dl-ic { font-size: 22px; color: var(--green-2); flex-shrink: 0; }
   .dl-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: start; }
   .dl-title { font-size: 14px; font-weight: 800; color: var(--green-2); }
@@ -1929,6 +1933,10 @@
         <span class="dl-main"><span class="dl-title">ملف الأسعار · <b id="priceN">0</b> صنف</span><span class="dl-sub">استيراد ← تحديث المنتجات ← حقلا (السعر) و(منشور) ← تجاهل الفارغة</span></span>
       </a>
     </div>
+    <div class="zpush" id="zidPushBox" style="display:none"><!-- إرسال آليّ إلى زد (owner+admin): يكتب الدفعة في صندوق الإرسال — لا يكتب في زد مباشرةً -->
+      <button type="button" class="btn-run sm" id="zidPushBtn" onclick="approveZidPush()">اعتمد للإرسال إلى زد</button>
+      <span class="zpush-note" id="zidPushNote"></span>
+    </div>
     <div id="unBlock" style="display:none">
       <div class="clabel" style="margin-top:18px" id="unTitle"></div>
       <div class="unbar">
@@ -2348,7 +2356,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "6f9a392";
+const APP_VERSION = "45cd1b5";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2409,6 +2417,7 @@ let expFilters = { link: new Set(), pub: new Set(), type: new Set(), qty: new Se
 let expSearch = "", expSearchRaw = "", lastExplorerShown = [];
 let lastCollisions = [];   // مجموعات أكواد زد الخام المتصادمة بعد التطبيع (الصعبة فقط — تحذير أحمر)
 let lastVariantGroups = [];   // مجموعات «أب/خيار» المكتشفة والمعالَجة تلقائياً
+let lastVerifyOk = null;   // { q, p } نتيجة صمّامَي الملفّين في آخر تشغيل — شرط «اعتمد للإرسال إلى زد» (null ⇒ لا دفعة صالحة)
 let lastQtyRows = null, lastPriceRows = null, lastPriceOrig = null;   // صفوف الملفين الناتجين + أصل صفوف الأسعار (للتحقق عند التنزيل التجريبي)
 // التقاط حالة بحت لأرقام آخر مطابقة (كانت محلية داخل run فتُكتب للـDOM وتُفقد) — تقرأها صفحة المخزون
 let lastRunSummary = null;
@@ -2484,6 +2493,11 @@ const db = {
   settings: {
     async getAll() { const { data, error } = await sb.from("app_settings").select("key,value,updated_at,updated_by"); if (error) throw error; return data || []; },
     async set(key, v) { const { error } = await sb.from("app_settings").upsert({ key: String(key), value: { v } }, { onConflict: "key" }); if (error) throw error; },
+  },
+  // صندوق الإرسال إلى زد (zid_outbox_*): الأداة تعتمد دفعة عبر الدالّة zid_outbox_submit (owner+admin) والحساب الآليّ ينفّذها. قراءة الحالة فقط من هنا.
+  outbox: {
+    async submit(items, note) { const { data, error } = await sb.rpc("zid_outbox_submit", { p_items: items, p_note: note || null }); if (error) throw error; return data; },
+    async latest() { const { data, error } = await sb.from("zid_outbox_batches").select("id,status,item_count,qty_count,price_count,publish_count,created_at,finished_at,done_count,failed_count").order("created_at", { ascending: false }).limit(1); if (error) throw error; return (data && data[0]) || null; },
   },
   // إلزام التحديث (app_broadcast): صفّ لكل نطاق — scope='all' للجميع أو معرّف مستخدم بعينه. RLS: يقرأ كلٌّ صفّ 'all' وصفّه · كتابة owner فقط. issued_at/issued_by يختمهما trigger.
   broadcast: {
@@ -3863,6 +3877,9 @@ const ACT_META = {
   waiting_return_blocked: { ic: "warn", cl: "ico-warn", t: "أُوقفت عودة جماعية من «غير متوفر»" },   // details: count · total
   zid_auto_sync: { ic: "refresh", cl: "ico-info", t: "مزامنة زد الآليّة" },   // تكتبها الدالّة zid_bot_commit · details: qty_changes · price_changes · publish_changes · new_products · detail_rows
   zid_auto_sync_stopped: { ic: "warn", cl: "ico-bad", t: "أُوقفت مزامنة زد الآليّة" },   // details: stop_reason
+  zid_push_approved: { ic: "check", cl: "ico-ok", t: "اعتُمدت دفعة للإرسال إلى زد" },   // تكتبها zid_outbox_submit · details: items · qty · price · publish
+  zid_push_done: { ic: "refresh", cl: "ico-info", t: "أُرسلت دفعة إلى زد" },   // تكتبها zid_out_finish · details: done · failed
+  zid_push_expired: { ic: "warn", cl: "ico-warn", t: "انتهت صلاحية دفعة إرسال" },
 };
 const UPLOAD_SLOT_LBL = { wh: "المستودع", branch: "فرع", xbranch: "فرع الحراج", zid: "متجر زد" };
 const UPLOAD_REASON_LBL = { zid_export_in_inventory_slot: "ملف زد في خانة مخزن", missing_columns: "أعمدة ناقصة", zid_file_incomplete: "ملف زد ناقص الأعمدة", zid_delete_gate: "حذف واسع من مرآة زد — أُلغي" };
@@ -3882,6 +3899,8 @@ function actDescribe(row) {
   else if (row.event_type === "waiting_return_blocked") extra = ` — ${d.count ?? "?"} من ${d.total ?? "?"}`;
   else if (row.event_type === "zid_auto_sync") extra = ` — كميات ${d.qty_changes ?? 0} · أسعار ${d.price_changes ?? 0} · نشر ${d.publish_changes ?? 0} · جديد ${d.new_products ?? 0} · فُحص ${d.detail_rows ?? 0}`;
   else if (row.event_type === "zid_auto_sync_stopped") extra = ` — ${d.stop_reason || ""}`;
+  else if (row.event_type === "zid_push_approved") extra = ` — ${d.items ?? "?"} صنفاً (كميات ${d.qty ?? 0} · أسعار ${d.price ?? 0} · نشر ${d.publish ?? 0})`;
+  else if (row.event_type === "zid_push_done") extra = ` — نجح ${d.done ?? 0} · فشل ${d.failed ?? 0}`;
   else if (row.event_type === "file_generated") extra = ` (${d.kind === "quantities" ? "كميات" : "أسعار"}${d.count != null ? " · " + d.count : ""})`;
   return { ic: (ICO[m.ic] ? ic(m.ic, m.cl) : m.ic), text: m.t + extra };   // حلّ المفتاح لأيقونة SVG (أو نصّ ↩/•)
 }
@@ -7194,6 +7213,61 @@ function salesUploadsLatest(ups) {
   for (const u of (ups || [])) { const t = Date.parse(u.captured_at); if (Number.isFinite(t) && (!latest.has(u.location) || t > latest.get(u.location))) latest.set(u.location, t); }
   return latest;
 }
+// ═══ الإرسال الآليّ إلى زد — «اعتمد للإرسال إلى زد» ═══
+// الأداة لا تكتب في زد. تكتب **الدفعة نفسها التي في الملفّين** (lastQtyRows/lastPriceRows بعد كل الصمّامات والاستبعادات)
+// في صندوق الإرسال (zid_outbox_submit)، والحساب الآليّ ينفّذها ثم يحدّث المرآة. عرضٌ/نقلٌ محض — صفر تغيير في run().
+// السعر/النشر يُشتقّان بمقارنة صفّ ملف الأسعار بأصله (priceOrig) — فلا يُرسَل إلا ما تغيّر فعلاً، ولا sale_price إطلاقاً.
+function buildZidPushItems(qtyRows, priceRows, priceOrig) {
+  const m = new Map(); const get = k => { k = String(k); if (!m.has(k)) m.set(k, { sku: k }); return m.get(k); };
+  for (let i = 1; i < (qtyRows || []).length; i++) { const r = qtyRows[i], q = Number(r[3]); if (String(r[0] || "").trim() && Number.isInteger(q) && q >= 0) get(String(r[0]).trim()).qty = q; }
+  if (priceRows && priceRows.length > 1) {
+    const H = priceRows[0], iS = H.indexOf("sku"), iP = H.indexOf("price"), iPub = H.indexOf("published");
+    const yn = v => String(v == null ? "" : v).trim().toLowerCase();
+    for (let i = 1; i < priceRows.length; i++) {
+      const r = priceRows[i], o = (priceOrig && priceOrig[i]) || [], sku = String(r[iS] == null ? "" : r[iS]).trim(); if (!sku) continue;
+      const pv = r[iP]; if (pv !== "" && pv != null && String(pv) !== String(o[iP]) && Number(pv) > 0) get(sku).price = Number(pv);
+      const pb = yn(r[iPub]); if ((pb === "yes" || pb === "no") && pb !== yn(o[iPub])) get(sku).published = pb === "yes";
+    }
+  }
+  return [...m.values()].filter(x => ("qty" in x) || ("price" in x) || ("published" in x));
+}
+function canPushZid() { return myRole === "owner" || myRole === "admin"; }
+async function approveZidPush() {
+  if (blockedOffline() || blockedSettings()) return;
+  if (!canPushZid()) { showToast("🔒 اعتماد الإرسال إلى زد للمالك والمشرف فقط"); return; }
+  if (!lastQtyRows || !lastPriceRows || !lastVerifyOk || !lastVerifyOk.q || !lastVerifyOk.p || invMergeIncomplete() || histIncomplete) { showToast("لا دفعة صالحة للإرسال — اضغط «طابق وأنشئ» أولاً"); return; }
+  const items = buildZidPushItems(lastQtyRows, lastPriceRows, lastPriceOrig);
+  if (!items.length) { showToast("لا تغييرات للإرسال — زد مطابق للمخزن"); return; }
+  const nQ = items.filter(x => "qty" in x).length, nP = items.filter(x => "price" in x).length, nPub = items.filter(x => "published" in x).length;
+  if (nQ && (!absentZeroGateOk(lastZeroRatio) || !zeroGateOk(lastZeroRatio))) return;   // نفس صمّامَي تنزيل ملف الكميات
+  let stale;
+  try { stale = invStaleToday(salesUploadsLatest(await db.sales.uploads())); }
+  catch (e) { showToast("تعذّر التحقّق من رفعات اليوم — لم تُعتمد الدفعة. أعد المحاولة"); return; }
+  const staleTxt = stale.length ? `\n\n⚠ لم تُرفع اليوم: ${stale.map(x => `${x.name} (آخر رفعة: ${x.ms ? ageText(x.ms) : "لم تُرفع قطّ"})`).join(" · ")}\nستُكتب في زد كميات آخر رفعة لهذه المواقع، لا كميات اليوم.` : "";
+  if (!confirm(`اعتماد الإرسال إلى زد؟\n\nالأصناف: ${items.length}\nكميات: ${nQ} · أسعار: ${nP} · نشر: ${nPub}${staleTxt}\n\nينفّذها الحساب الآليّ في تشغيلته التالية ويكتبها في المتجر مباشرةً. اعتماد دفعة جديدة قبل التنفيذ يُلغي هذه.`)) return;
+  const btn = document.getElementById("zidPushBtn"); if (btn) btn.disabled = true;
+  try {
+    const r = await db.outbox.submit(items, stale.length ? "stale: " + stale.map(x => x.name).join(" · ") : null);
+    showToast(`✓ اعتُمدت للإرسال: ${(r && r.items) || items.length} صنفاً${r && r.replaced_pending ? " — أُلغيت دفعة معلّقة أقدم" : ""}`);
+  } catch (e) { showToast("✗ لم تُعتمد الدفعة — لم يُكتب شيء: " + ((e && e.message) || e)); }
+  if (btn) btn.disabled = false;
+  renderZidPush();
+}
+// سطر حالة آخر دفعة بجوار الزرّ — owner+admin فقط؛ الجدول غير منشأ/فشل الجلب ⇒ يُخفى الصندوق بصمت (لا يعطّل شيئاً)
+async function renderZidPush() {
+  const box = document.getElementById("zidPushBox"), note = document.getElementById("zidPushNote"); if (!box || !note) return;
+  if (!canPushZid() || !dbOnline || !sb) { box.style.display = "none"; return; }
+  let b; try { b = await db.outbox.latest(); } catch (e) { console.warn("zid_outbox:", (e && e.message) || e); box.style.display = "none"; return; }
+  box.style.display = "flex"; note.className = "zpush-note";
+  const parts = b ? `${b.item_count} صنفاً (كميات ${b.qty_count} · أسعار ${b.price_count} · نشر ${b.publish_count})` : "";
+  const ago = iso => { const t = Date.parse(iso); return Number.isFinite(t) ? ageText(t) : "—"; };
+  if (!b || b.status === "cancelled") note.textContent = "لا دفعة بانتظار الإرسال.";
+  else if (b.status === "pending") { note.textContent = `بانتظار الإرسال: ${parts} — اعتُمدت ${ago(b.created_at)}.`; note.classList.add("warn"); }
+  else if (b.status === "running") { note.textContent = `جارٍ الإرسال إلى زد: ${parts}.`; note.classList.add("warn"); }
+  else if (b.status === "done") note.textContent = `أُرسلت آخر دفعة ${ago(b.finished_at)}: ${b.done_count ?? b.item_count} صنفاً. حدّث الصفحة ثم «طابق وأنشئ» لترى الباقي.`;
+  else if (b.status === "failed") { note.textContent = `آخر دفعة (${ago(b.finished_at)}): نجح ${b.done_count ?? 0} · فشل ${b.failed_count ?? 0} — الفاشلة تعود في المطابقة التالية.`; note.classList.add("bad"); }
+  else if (b.status === "expired") { note.textContent = `انتهت صلاحية آخر دفعة (أقدم من 24 ساعة) ولم تُرسَل — اعتمد دفعة جديدة.`; note.classList.add("bad"); }
+}
 // تنبيه «لم تُرفع اليوم» في #invStaleNote (إعلاميّ فقط) — يقرأ sales_uploads (نفس مصدر الكتلة)؛ async ليجلب الطوابع بلا تعطيل run
 async function renderStaleNote() {
   const sn = document.getElementById("invStaleNote"); if (!sn) return;
@@ -7756,6 +7830,7 @@ function run(reprocess) {
     lastZeroRatio.absentZeros = Object.values(zeroDoor).filter(v => v === "absent").length;   // المصفَّر الغيابيّ حصراً (لا ⏳ ولا رخص)
     const vq = verifyQuantities(qtyRows);
     const vp = verifyPrices(priceRows, priceOrig, H, autoUnpub);   // يمرّر Yes→No للإخفاء الآلي (بسيط/آباء عبر كل الأبواب)
+    lastVerifyOk = { q: vq.ok, p: vp.ok };
     const vm = document.getElementById("verifyMsg");
     const wireDl = (id, ok, aoa, count, reason) => {
       const el = document.getElementById(id);
@@ -7770,6 +7845,7 @@ function run(reprocess) {
     };
     wireDl("dlQty", vq.ok, qtyRows, qtyCount, "بعد تحميل ملف الكميات");
     wireDl("dlPrice", vp.ok, priceRows, priceCount, "بعد تحميل ملف الأسعار");
+    renderZidPush();     // حالة صندوق الإرسال إلى زد (owner+admin) — async fire-and-forget
     renderStaleNote();   // كشف «لم تُرفع اليوم» من sales_uploads — تنبيه إعلاميّ فقط (🚫 لا يمنع تنزيلاً)؛ async fire-and-forget لا يعطّل run
     document.getElementById("qtyN").textContent = qtyCount;
     document.getElementById("priceN").textContent = priceCount;
@@ -8010,6 +8086,7 @@ function clearRunOutput() {
   const sub = document.getElementById("sUnSub"); if (sub) sub.textContent = "";
   ["dlQty", "dlPrice"].forEach(id => { const el = document.getElementById(id); if (el) { el.removeAttribute("href"); el.classList.add("disabled"); } });
   const res = document.getElementById("result"); if (res) res.style.display = "none";   // لا يُعرض جدول/قائمة من تشغيل سابق
+  lastVerifyOk = null;
   lastRunSummary = null; lastQtyRows = null; lastPriceRows = null;   // صفحة المخزون/أزرار التجربة لا تقرأ بقايا
   if (typeof renderInventoryPage === "function") renderInventoryPage();
 }
