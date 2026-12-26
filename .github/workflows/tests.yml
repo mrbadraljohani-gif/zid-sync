@@ -120,6 +120,8 @@ jobs:
         run: node tests/perf/force-update.mjs --broken-ver
       - name: Self-check — حارس إلزام التحديث يرسب بإزالة حارس الحلقة
         run: node tests/perf/force-update.mjs --broken-loop
+      - name: Self-check — حارس إلزام التحديث يرسب إن حجب أمرٌ قديم نسخةً أحدث
+        run: node tests/perf/force-update.mjs --broken-old
       - name: G-OWNER-FALLBACK — مسار الإكسل الاحتياطيّ (رفع زد ＋ ملفّا التنزيل) للمالك فقط
         run: node tests/perf/owner-fallback.mjs
       - name: Self-check — حارس المسار الاحتياطيّ يرسب بإظهاره للجميع

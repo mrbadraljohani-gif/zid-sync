@@ -2360,7 +2360,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "3809936";
+const APP_VERSION = "5cf009e";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -9212,6 +9212,9 @@ function showForceOverlay(text, withButton) {
   if (!ov) return; if (tx) tx.textContent = text; if (bt) bt.style.display = withButton ? "" : "none";
   ov.style.display = "flex";
 }
+async function forcePublishedVersion() {   // آخر نسخة منشورة (version.txt غير مخبّأ) · فشل ⇒ ""
+  try { const r = await fetch("version.txt?t=" + Date.now(), { cache: "no-store" }); return r.ok ? (String(await r.text()).trim().split(/\s+/)[0] || "") : ""; } catch (e) { return ""; }
+}
 async function checkForceUpdate() {
   if (!(sb && authSession && authSession.user) || forceChecking || forcePending) return;
   forceChecking = true;
@@ -9224,7 +9227,11 @@ async function checkForceUpdate() {
     rows.forEach(r => { next[r.scope] = String(r.token); });
     if (!seen || fresh.length) forceSeenSet(next);
     const latest = rows.slice().sort((a, b) => String(b.issued_at || "").localeCompare(String(a.issued_at || "")))[0];   // النسخة المطلوبة = آخر أمر
-    const need = latest.required_version ? String(latest.required_version) : "", stale = !!need && need !== APP_VERSION;
+    const need = latest.required_version ? String(latest.required_version) : "";
+    // «قديمة» = تخالف المطلوبة **وتخالف المنشورة فعلاً**. أمرٌ قديم يحمل نسخة أقدم من الحاليّة لا يحجب نسخة أحدث منه:
+    // الصفحة التي تطابق version.txt المنشور هي آخر نسخة مهما قال الأمر. تعذّر الجلب ⇒ لا حكم بالقِدم (لا حجب بلا دليل).
+    let stale = false;
+    if (need && need !== APP_VERSION) { const pub = await forcePublishedVersion(); stale = !!pub && pub !== APP_VERSION; }
     const newPush = fresh.length > 0;
     if (!newPush && !stale) { try { sessionStorage.removeItem(FORCE_TRY_KEY); } catch (e) {} return; }
     forcePending = true;

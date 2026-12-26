@@ -13,11 +13,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const MODE = ["--broken", "--broken-ver", "--broken-loop"].find(a => process.argv.includes(a)) || "";
+const MODE = ["--broken-old", "--broken-ver", "--broken-loop", "--broken"].find(a => process.argv.includes(a)) || "";
 let html = readFileSync(process.env.HTML_PATH || join(root, "index.html"), "utf8").replace(/\r\n/g, "\n");
 const mutate = (from, to) => { if (!html.includes(from)) { console.error(`✗ (${MODE}) لم أجد هدف الطفرة: ${from}`); process.exit(2); } html = html.replace(from, to); };
 if (MODE === "--broken") mutate("const newPush = fresh.length > 0;", "const newPush = false;");
-if (MODE === "--broken-ver") mutate("stale = !!need && need !== APP_VERSION;", "stale = false;");
+if (MODE === "--broken-ver") mutate("stale = !!pub && pub !== APP_VERSION;", "stale = false;");
+if (MODE === "--broken-old") mutate("stale = !!pub && pub !== APP_VERSION;", "stale = true;");   // يعيد عطل «أمر قديم يحجب نسخة أحدث»
 if (MODE === "--broken-loop") mutate("if (tries >= FORCE_MAX_TRIES && !out) {", "if (false) {");
 const VER = (html.match(/const APP_VERSION = "([^"]+)"/) || [])[1];
 
@@ -69,6 +70,14 @@ const res = await p.evaluate(async VER => {
   out.v1 = await scen("T1", old);
   out.v2 = await scen("T1", old, { keepTries: true });
   out.v3 = await scen("T1", old, { keepTries: true });
+  // أمر قديم (نسخة مطلوبة أقدم) والصفحة هي المنشورة فعلاً ⇒ لا تحديث ولا حجب، مهما تكرّر الفحص
+  const _fetch = window.fetch; let pubVer = null;
+  window.fetch = async (u, o) => (pubVer !== null && String(u).startsWith("version.txt")) ? { ok: true, text: async () => pubVer } : _fetch(u, o);
+  pubVer = VER;
+  out.o1 = await scen("T1", old); out.o2 = await scen("T1", old, { keepTries: true }); out.o3 = await scen("T1", old, { keepTries: true });
+  pubVer = "";   // تعذّر معرفة المنشورة ⇒ لا حجب بلا دليل
+  out.oUnknown = await scen("T1", old);
+  pubVer = null;
   // «حدّث الآن» يصفّر العدّاد ويتنقّل
   navs.length = 0; forceReloadNow(); out.manual = { navs: navs.length, tries: sessionStorage.getItem(FORCE_TRY_KEY) };
   // فشل الجلب/الجدول غائب ⇒ صامت
@@ -94,7 +103,7 @@ const res = await p.evaluate(async VER => {
 }, VER);
 await b.close(); srv.close();
 
-const F = { tok: [], ver: [], loop: [], misc: [] };
+const F = { tok: [], ver: [], loop: [], old: [], misc: [] };
 const t = (g, ok, m) => { if (!ok) F[g].push(m); };
 t("misc", res.same.navs === 0 && !res.same.overlay, "token نفسه ونسخة مطابقة ⇒ أعاد التحميل");
 t("tok", res.fresh.navs === 1 && res.fresh.seen === "T2", "token جديد ⇒ لم يُعِد التحميل/لم يحفظه");
@@ -108,6 +117,8 @@ t("misc", res.first.navs === 0 && res.first.logouts === 0 && res.first.seen === 
 t("ver", res.v1.navs === 1 && res.v2.navs === 1, "نسخة قديمة ⇒ لم تُحاوَل إعادة التحميل مرّتين");
 t("loop", res.v3.navs === 0 && res.v3.overlay && res.v3.button, "بعد محاولتين: لم يُحجَب بزرّ يدويّ (حلقة لا نهائيّة)");
 t("loop", res.v3.text.includes("ZZZ") && res.v3.text.includes(VER), "رسالة الحجب بلا النسختين");
+t("old", [res.o1, res.o2, res.o3].every(x => x.navs === 0 && !x.overlay), "أمر قديم حجب/أعاد تحميل صفحة هي آخر نسخة منشورة");
+t("misc", res.oUnknown.navs === 0 && !res.oUnknown.overlay, "تعذّر جلب النسخة المنشورة ⇒ حُكم بالقِدم بلا دليل");
 t("misc", res.manual.navs === 1 && res.manual.tries === null, "«حدّث الآن» لم يصفّر العدّاد ويتنقّل");
 t("misc", res.missing.navs === 0 && !res.missing.overlay, "الجدول غائب ⇒ لم يكن صامتاً");
 t("misc", res.noRow.navs === 0, "لا صفّ ⇒ فعلٌ");
@@ -128,7 +139,7 @@ t("misc", !res.btnCancel.pushed, "إلغاء التأكيد كتب");
 
 const all = Object.values(F).flat();
 if (MODE) {
-  const g = { "--broken": "tok", "--broken-ver": "ver", "--broken-loop": "loop" }[MODE];
+  const g = { "--broken": "tok", "--broken-ver": "ver", "--broken-loop": "loop", "--broken-old": "old" }[MODE];
   if (F[g].length) { console.log(`✅ (${MODE}) الحارس مسك العطل: ${F[g][0]}`); process.exit(0); }
   console.error(`✗ (${MODE}) لم يرسب — لا أسنان.`); process.exit(1);
 }
