@@ -120,7 +120,7 @@ jobs:
         run: node tests/perf/force-update.mjs --broken-ver
       - name: Self-check — حارس إلزام التحديث يرسب بإزالة حارس الحلقة
         run: node tests/perf/force-update.mjs --broken-loop
-      - name: G-ZID-PUSH — «اعتمد للإرسال إلى زد»: الدفعة == الملفّان بالقيمة وبصمّاماتهما
+      - name: G-ZID-PUSH — «اعتمد للإرسال إلى زد» — الدفعة == الملفّان بالقيمة وبصمّاماتهما
         run: node tests/perf/zid-push.mjs
       - name: Self-check — حارس الإرسال يرسب بإرسال سعر لم يتغيّر
         run: node tests/perf/zid-push.mjs --broken
