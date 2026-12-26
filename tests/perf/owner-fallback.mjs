@@ -49,6 +49,15 @@ const res = await p.evaluate(async () => {
   out.pushIsFallback = !!document.getElementById("zidPushBox").closest(".owner-fallback");
   out.dbPanelIsFallback = !!document.getElementById("zidDbPanel").closest(".owner-fallback");
   out.noteExists = !!document.getElementById("zidAutoNote");
+  // ⑤ عناصر المسار اليدويّ المخفيّة للجميع (حتى المالك) ＋ بطاقة زد بلا رابط ＋ موعد الإرسال القادم
+  myRole = "owner"; applyRoleUI(); show();
+  out.zfbVisible = vis("zfbChk");
+  invMeta = { wh_count: 5, wh_synced_at: new Date().toISOString(), branch_count: 5, branch_synced_at: new Date().toISOString() };
+  zidDbMeta = { product_count: 9, synced_at: new Date().toISOString() };
+  renderReadiness();
+  const rb = document.getElementById("readyBar");
+  out.ready = { links: rb.querySelectorAll(".zid-mini-link").length, auto: rb.querySelectorAll(".rc-auto").length, cards: rb.querySelectorAll(".ready-card").length };
+  out.slots = [zidPushNextSlot(Date.UTC(2026, 11, 26, 18, 0)), zidPushNextSlot(Date.UTC(2026, 11, 26, 1, 0)), zidPushNextSlot(Date.UTC(2026, 11, 26, 9, 30))];
   // ④ onStore لغير المالك
   myRole = "admin"; applyRoleUI();
   let read = 0; const fake = { files: [{ name: "x.xlsx", arrayBuffer: async () => { read++; return new ArrayBuffer(0); } }], value: "x" };
@@ -67,6 +76,10 @@ ok(!res.pushIsFallback, "③ صندوق «اعتمد للإرسال» يجب أ�
 ok(!res.dbPanelIsFallback, "③ لوحة «استخدمها للمطابقة» يجب ألّا تكون ضمن الاحتياطيّ");
 ok(res.noteExists, "③ سطر «تُحدَّث آلياً» موجود");
 ok(res.adminStore.read === 0 && /للمالك فقط/.test(res.adminStore.toast) && res.adminStore.cleared, "④ onStore لـadmin يُرفَض بلا قراءة: " + JSON.stringify(res.adminStore));
+ok(!res.zfbVisible, "⑤ خيار «دفعة تصفير أولى» يجب أن يكون مخفيّاً حتى للمالك");
+ok(res.ready.cards === 3 && res.ready.links === 2 && res.ready.auto === 1, "⑤ بطاقة زد بلا رابط «تحديث» وبسطر «يتحدّث آلياً»: " + JSON.stringify(res.ready));
+ok(res.slots[0] === "12:30 ص (غداً)" && res.slots[1] === "6:30 ص" && res.slots[2] === "6:30 م", "⑤ موعد الإرسال القادم: " + JSON.stringify(res.slots));
+ok(/class="mini-btn legacy-hide" onclick="downloadOne\(/.test(html) && /class="btn-run sm legacy-hide" onclick="downloadSelected\(\)"/.test(html), "⑤ زرّا التجربة يجب أن يحملا legacy-hide");
 ok(!pageErrors.length, "أخطاء صفحة: " + pageErrors.join(" | "));
 if (BROKEN) {
   if (fails.some(x => x.startsWith("② الدور admin"))) { console.log("✅ (--broken) G-OWNER-FALLBACK مسك ظهور المسار الاحتياطيّ لغير المالك."); process.exit(0); }

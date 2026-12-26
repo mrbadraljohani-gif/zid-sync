@@ -759,6 +759,9 @@
   body.nonowner [data-owner-only] { opacity: .5; }
   /* مسار الإكسل الاحتياطيّ (رفع تصدير زد ＋ ملفّا الكميات/الأسعار) للمالك فقط — قائمة مسموح: بلا body.is-owner مخفيّ (ومنه الدور غير المحمَّل) */
   body:not(.is-owner) .owner-fallback { display: none !important; }
+  /* عناصر مسار الإكسل اليدويّ التي أُخفيت بعد الأتمتة (المنطق باقٍ — إزالة الصنف تعيدها) */
+  .legacy-hide { display: none !important; }
+  .rc-auto { color: var(--muted); font-size: 12px; }
   .zid-auto-note { color: var(--muted); font-size: 13px; margin: 6px 0 10px; }
   .login-box .btn-run { width: 100%; margin-top: 6px; height: 46px; }
   /* زرّ الإجراء الرئيسي في الرئيسية: عرض مضبوط وموسّط بدل امتداد كامل الحاوية */
@@ -1922,18 +1925,18 @@
     <div id="verifyMsg" style="display:none"></div>
     <div id="invStaleNote" class="inv-stale-note" style="display:none"></div><!-- تنبيه «لم تُرفع اليوم» — إعلاميّ فقط، لا يمنع التنزيل -->
 
-    <label class="zfb-opt" for="zfbChk">
+    <label class="zfb-opt legacy-hide" for="zfbChk">
       <input type="checkbox" id="zfbChk" onchange="setZeroFirstBatch(this.checked)">
       <span><b>دفعة تصفير أولى (مرة واحدة)</b><span class="zfb-sub">كل «غير متوفر» يدخل ملف الكميات بصفر وملف الأسعار بـ«غير منشور» — حتى لو كانت المرآة تقول ذلك. الآباء بقاعدة الإجماع. يعود غير مفعّل عند إعادة تحميل الصفحة.</span></span>
     </label>
     <div class="dl-row owner-fallback">
       <a class="dl-card" id="dlQty" download="zid_quantities_update.xlsx">
         <span class="dl-ic"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20.5h14"/></svg></span>
-        <span class="dl-main"><span class="dl-title">ملف الكميات · <b id="qtyN">0</b> صنف</span><span class="dl-sub">استيراد في زد ← تحديث كميات المنتجات الحالية فقط</span></span>
+        <span class="dl-main"><span class="dl-title">ملف الكميات · <b id="qtyN">0</b> صنف</span><span class="dl-sub">مسار احتياطيّ — عند تعطّل الإرسال الآليّ</span></span>
       </a>
       <a class="dl-card" id="dlPrice" download="zid_prices_update.xlsx">
         <span class="dl-ic"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20.5h14"/></svg></span>
-        <span class="dl-main"><span class="dl-title">ملف الأسعار · <b id="priceN">0</b> صنف</span><span class="dl-sub">استيراد ← تحديث المنتجات ← حقلا (السعر) و(منشور) ← تجاهل الفارغة</span></span>
+        <span class="dl-main"><span class="dl-title">ملف الأسعار · <b id="priceN">0</b> صنف</span><span class="dl-sub">مسار احتياطيّ — عند تعطّل الإرسال الآليّ</span></span>
       </a>
     </div>
     <div class="zpush" id="zidPushBox" style="display:none"><!-- إرسال آليّ إلى زد (owner+admin): يكتب الدفعة في صندوق الإرسال — لا يكتب في زد مباشرةً -->
@@ -2360,7 +2363,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "5cf009e";
+const APP_VERSION = "1ae6919";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -7260,6 +7263,14 @@ async function approveZidPush() {
   renderZidPush();
 }
 // سطر حالة آخر دفعة بجوار الزرّ — owner+admin فقط؛ الجدول غير منشأ/فشل الجلب ⇒ يُخفى الصندوق بصمت (لا يعطّل شيئاً)
+// مواعيد مهمة الإرسال المجدولة عند الحساب الآليّ (الرياض) — للعرض فقط؛ عدّلها هنا إن تغيّرت الجدولة هناك
+const ZID_PUSH_SLOTS = [30, 390, 750, 1110];   // 00:30 · 06:30 · 12:30 · 18:30 بالدقائق
+function zidPushNextSlot(nowMs) {
+  const d = new Date((nowMs == null ? Date.now() : nowMs) + 3 * 3600000), cur = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const m = ZID_PUSH_SLOTS.find(x => x > cur), slot = m == null ? ZID_PUSH_SLOTS[0] : m;
+  const h = Math.floor(slot / 60), h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(slot % 60).padStart(2, "0")} ${h < 12 ? "ص" : "م"}${m == null ? " (غداً)" : ""}`;
+}
 async function renderZidPush() {
   const box = document.getElementById("zidPushBox"), note = document.getElementById("zidPushNote"); if (!box || !note) return;
   if (!canPushZid() || !dbOnline || !sb) { box.style.display = "none"; return; }
@@ -7268,9 +7279,9 @@ async function renderZidPush() {
   const parts = b ? `${b.item_count} صنفاً (كميات ${b.qty_count} · أسعار ${b.price_count} · نشر ${b.publish_count})` : "";
   const ago = iso => { const t = Date.parse(iso); return Number.isFinite(t) ? ageText(t) : "—"; };
   if (!b || b.status === "cancelled") note.textContent = "لا دفعة بانتظار الإرسال.";
-  else if (b.status === "pending") { note.textContent = `بانتظار الإرسال: ${parts} — اعتُمدت ${ago(b.created_at)}.`; note.classList.add("warn"); }
-  else if (b.status === "running") { note.textContent = `جارٍ الإرسال إلى زد: ${parts}.`; note.classList.add("warn"); }
-  else if (b.status === "done") note.textContent = `أُرسلت آخر دفعة ${ago(b.finished_at)}: ${b.done_count ?? b.item_count} صنفاً. حدّث الصفحة ثم «طابق وأنشئ» لترى الباقي.`;
+  else if (b.status === "pending") { note.textContent = `بانتظار الإرسال: ${parts} — اعتُمدت ${ago(b.created_at)} · الإرسال القادم ${zidPushNextSlot()}.`; note.classList.add("warn"); }
+  else if (b.status === "running") { note.textContent = `جارٍ الإرسال إلى زد: ${parts} — إن طال فالباقي يُستكمل ${zidPushNextSlot()}.`; note.classList.add("warn"); }
+  else if (b.status === "done") note.textContent = `أُرسلت آخر دفعة ${ago(b.finished_at)}: ${b.done_count ?? b.item_count} صنفاً. حدّث الصفحة ثم «طابق وأنشئ» للتأكّد.`;
   else if (b.status === "failed") { note.textContent = `آخر دفعة (${ago(b.finished_at)}): نجح ${b.done_count ?? 0} · فشل ${b.failed_count ?? 0} — الفاشلة تعود في المطابقة التالية.`; note.classList.add("bad"); }
   else if (b.status === "expired") { note.textContent = `انتهت صلاحية آخر دفعة (أقدم من 24 ساعة) ولم تُرسَل — اعتمد دفعة جديدة.`; note.classList.add("bad"); }
 }
@@ -7284,7 +7295,7 @@ async function renderStaleNote() {
 }
 function invStaleMsg(miss) {   // تنبيه إعلاميّ فقط (🚫 لا يمنع تنزيلاً) — يذكر اسم كل موقع ناقص وتاريخ آخر رفعة له، بلا رسالة عامّة
   const parts = (miss || []).map(m => `${m.name} (آخر رفعة: ${m.ms ? ageText(m.ms) : "لم تُرفع قطّ"})`);
-  return `⚠ لم تُرفع اليوم: ${parts.join(" · ")} — الملفان قد يكونان ناقصَين لهذه المواقع.`;
+  return `⚠ لم تُرفع اليوم: ${parts.join(" · ")} — كميات هذه المواقع ستكون من آخر رفعة لا من اليوم.`;
 }
 function showInvIncomplete() {
   showErr("");
@@ -7314,10 +7325,10 @@ async function runFromDB() {
   autoAdopt();   // يبني whRows + lastMerge + الداشبورد ثم launchMatchIfReady (يعتمد زد من القاعدة ويطابق)
 }
 // شريط الجاهزية في الرئيسية: بطاقات المستودع / الفرع / زد من القاعدة
-function readyCard(icon, label, count, ms, used) {
+function readyCard(icon, label, count, ms, used, auto) {   // auto: مصدر يتحدّث آلياً ⇒ بلا رابط «تحديث ←»
   const stale = ms != null && (Date.now() - ms) > ZID_STALE_MS;
   const info = used ? `<b>${count}</b> صنف · ${invAge(ms)}${stale ? " " + ICO.warn : ""}` : `— غير مستخدم`;
-  return `<div class="ready-card${stale && used ? " stale" : ""}${used ? "" : " off"}"><div class="rc-head">${icon} ${label}</div><div class="rc-info">${info}</div><a class="zid-mini-link" onclick="goPage('db')">تحديث ←</a></div>`;
+  return `<div class="ready-card${stale && used ? " stale" : ""}${used ? "" : " off"}"><div class="rc-head">${icon} ${label}</div><div class="rc-info">${info}</div>${auto ? `<span class="rc-auto">يتحدّث آلياً كل 12 ساعة</span>` : `<a class="zid-mini-link" onclick="goPage('db')">تحديث ←</a>`}</div>`;
 }
 // كشف تلوّث «شامل الضريبة الفارغ»: صفوف كثيرة لها «قبل» لكن «شامل» فارغ ⇒ رأس السعر لم يُلتقط (بيانات ما قبل الإصلاح)
 function invPolluted(rows) {
@@ -7353,7 +7364,7 @@ function renderReadiness() {
   const brC = invMeta && invMeta.branch_count ? invMeta.branch_count : 0, brMs = invMeta && invMeta.branch_synced_at ? Date.parse(invMeta.branch_synced_at) : null;
   const brK = (invBranches || []).length;   // ١ب: عدد الفروع — العنوان يعكس التعدّد بدل «الفرع» المفردة المضلّلة
   const zC = zidDbMeta && zidDbMeta.product_count ? zidDbMeta.product_count : 0, zMs = zidDbMeta && zidDbMeta.synced_at ? Date.parse(zidDbMeta.synced_at) : null;
-  el.innerHTML = readyCard(ICO.warehouse, "المستودع", whC, whMs, whC > 0) + readyCard(ICO.branch, brK > 1 ? `الفروع (${brK})` : "الفرع", brC, brMs, brC > 0) + readyCard(ICO.store, "متجر زد", zC, zMs, zC > 0);
+  el.innerHTML = readyCard(ICO.warehouse, "المستودع", whC, whMs, whC > 0) + readyCard(ICO.branch, brK > 1 ? `الفروع (${brK})` : "الفرع", brC, brMs, brC > 0) + readyCard(ICO.store, "متجر زد", zC, zMs, zC > 0, true);
 }
 // (ب) شارة حالة الرفع اليوميّة — owner/admin فقط · معيار 24 ساعة متدحرجة (حالتان) · من طوابع رفع المخزون (لا sales_uploads)
 const UPLOAD_FRESH_MS = 24 * 3600000;
@@ -8529,7 +8540,7 @@ function updatedTableHTML(list) {
     // المستبعد: صف باهت بزر «استعادة» فقط (لا تحديد ولا تنزيل تجريبي). غيره: أزرار العمل المعتادة
     const actCell = u.excluded
       ? `<button class="mini-btn" onclick="restoreExcluded('${esc(u.skuN)}')" title="أعِد هذا الصنف إلى ملفي التنزيل">↩ استعادة</button>`
-      : `${offBtn}${(u.posMatched || (famIndex && famIndex.parentOfSku(u.sku))) ? `<button class="mini-btn unlink" onclick="unlinkPositional('${esc(String(u.sku))}')" title="متغيّر موضعيّ (يرث كود أبيه)؟ فُكّه ليصير «يحتاج ربط» وتربطه يدوياً بالكود الصحيح">${ic("shuffle")} فكّ نسب الأب</button>` : ""}<button class="mini-btn unlink" onclick="unlinkRow('${esc(String(u.sku))}')" title="الربط خاطئ؟ ألغِه ليعود الصنف إلى «يحتاج ربط» — لا يُخفي المنتج ولا يُصفّره">${ic("link2")} إلغاء الربط</button><button class="mini-btn" onclick="downloadOne('${esc(u.skuN)}')" title="نزّل ملف اختبار يحوي هذا المنتج وحده لتجرّبه في زد قبل الاستيراد الكامل"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3v6.2L4.8 17a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3l-4.7-7.8V3"/><path d="M8.5 3h7"/><path d="M7.2 14h9.6"/></svg> جرّب</button><button class="mini-btn danger" onclick="excludeUpdated('${esc(u.skuN)}')" title="استبعاد مؤقت من ملفي التنزيل في هذه الجلسة (لا يُحفظ)">✕ شيلها</button>`;
+      : `${offBtn}${(u.posMatched || (famIndex && famIndex.parentOfSku(u.sku))) ? `<button class="mini-btn unlink" onclick="unlinkPositional('${esc(String(u.sku))}')" title="متغيّر موضعيّ (يرث كود أبيه)؟ فُكّه ليصير «يحتاج ربط» وتربطه يدوياً بالكود الصحيح">${ic("shuffle")} فكّ نسب الأب</button>` : ""}<button class="mini-btn unlink" onclick="unlinkRow('${esc(String(u.sku))}')" title="الربط خاطئ؟ ألغِه ليعود الصنف إلى «يحتاج ربط» — لا يُخفي المنتج ولا يُصفّره">${ic("link2")} إلغاء الربط</button><button class="mini-btn legacy-hide" onclick="downloadOne('${esc(u.skuN)}')" title="نزّل ملف اختبار يحوي هذا المنتج وحده لتجرّبه في زد قبل الاستيراد الكامل"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3v6.2L4.8 17a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3l-4.7-7.8V3"/><path d="M8.5 3h7"/><path d="M7.2 14h9.6"/></svg> جرّب</button><button class="mini-btn danger" onclick="excludeUpdated('${esc(u.skuN)}')" title="استبعاد مؤقت من ملفي التنزيل في هذه الجلسة (لا يُحفظ)">✕ شيلها</button>`;
     const chkCell = u.excluded ? `` : `<input type="checkbox" class="test-chk" data-sku="${esc(u.sku)}" ${chk} aria-label="تحديد ${esc(u.sku)} للتنزيل التجريبي" onchange="toggleTest('${esc(u.sku)}', this.checked)">`;
     // أعلام مستقلّة للفلتر (التداخل مقصود): كمية · سعر (priceChanged فقط) · نشر (republish/autoUnpub). خلية السعر تُبرَز على أيّهما (سعر أو نشر).
     const pxHi = !!(u.priceChanged || u.pubChanged);
@@ -8552,7 +8563,7 @@ function updatedTableHTML(list) {
   const chip = (v, lbl, n) => `<button type="button" class="upd-chip${updChgFilter === v ? " on" : ""}${n === 0 && v !== "all" ? " disabled" : ""}" ${n === 0 && v !== "all" ? "disabled" : ""} onclick="setUpdFilter('${v}')" aria-pressed="${updChgFilter === v}">${lbl} <b>${n}</b></button>`;
   const chipBar = `<div class="upd-filter">${chip("all", "الكل", list.length)}${chip("qty", "الكمية", qCount)}${chip("price", "السعر", pCount)}${chip("pub", "النشر", pubCount)}${chip("both", "الاثنان", bCount)}</div>`;
   return sessBar + chipBar + `<div class="test-bar">
-      <button class="btn-run sm" onclick="downloadSelected()"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20.5h14"/></svg> نزّل المحدّد للتجربة (كميات ＋ أسعار) (<span id="testN">${testSelected.size}</span>)</button>
+      <button class="btn-run sm legacy-hide" onclick="downloadSelected()"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20.5h14"/></svg> نزّل المحدّد للتجربة (كميات ＋ أسعار) (<span id="testN">${testSelected.size}</span>)</button>
       <button class="mini-btn" onclick="toggleAllTest()">تحديد/إلغاء المعروض</button>
       <button class="mini-btn danger" onclick="bulkUnlink()" title="إلغاء الربط اليدويّ للأصناف المحدّدة دفعةً — تعود «يحتاج ربط» بلا إخفاء ولا تصفير">${ic("link2")} إلغاء ربط المحدّد (<span id="bulkUnlinkN">${testSelected.size}</span>)</button>
       <span class="hint" style="margin:0">ينزل ملفان معاً: <b>test_quantities</b> (زد: استيراد ← تحديث الكميات فقط) و<b>test_prices</b> (زد: استيراد ← تحديث المنتجات ← حدّد حقلَي السعر ومنشور ← تجاهل الفراغات). إن لم يكن في المحدد تغيّر سعر/نشر يُنزَّل ملف الكميات فقط.</span>
