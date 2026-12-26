@@ -2335,7 +2335,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "fa14845";
+const APP_VERSION = "1120e74";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3834,7 +3834,11 @@ const ACT_META = {
   unpublished: { ic: "ban", cl: "ico-bad", t: "إخفاء (إلغاء نشر)" }, price_changed: { ic: "info", cl: "ico-info", t: "تغيّر السعر" },
   returned_stock: { ic: "↩", cl: "ico-ok", t: "عاد للمخزن" }, link_added_batch: { ic: "link2", cl: "ico-info", t: "ربط دفعيّ" },
   setting_changed: { ic: "lock", cl: "ico-info", t: "تغيير إعداد مشترك" },   // app_settings (details: key · before · after)
+  upload_rejected: { ic: "warn", cl: "ico-bad", t: "رفعة مرفوضة" },   // details: slot · file · reason
+  waiting_return_blocked: { ic: "warn", cl: "ico-warn", t: "أُوقفت عودة جماعية من «غير متوفر»" },   // details: count · total
 };
+const UPLOAD_SLOT_LBL = { wh: "المستودع", branch: "فرع", xbranch: "فرع الحراج", zid: "متجر زد" };
+const UPLOAD_REASON_LBL = { zid_export_in_inventory_slot: "ملف زد في خانة مخزن", missing_columns: "أعمدة ناقصة", zid_file_incomplete: "ملف زد ناقص الأعمدة", zid_delete_gate: "حذف واسع من مرآة زد — أُلغي" };
 function relTime(iso) {
   const t = Date.parse(iso); if (!Number.isFinite(t)) return "—";   // وقت غائب/غير قابل للتحليل ⇒ «—» لا فراغ (الفراغ يُقرأ عطل عرض)
   const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
@@ -3846,6 +3850,8 @@ function actDescribe(row) {
   let extra = "";
   if (row.event_type === "sync_full" || row.event_type === "warehouse_sync_full" || row.event_type === "branch_sync_full") extra = ` (جديد ${d.added ?? 0} · محدَّث ${d.updated ?? 0} · حُذف ${d.deleted ?? 0})`;
   else if (row.event_type === "link_added" && d.count > 1) extra = ` — ${d.count} صنف`;
+  else if (row.event_type === "upload_rejected") extra = ` — ${UPLOAD_SLOT_LBL[d.slot] || d.slot || ""}: ${UPLOAD_REASON_LBL[d.reason] || d.reason || ""}${d.file ? " (" + d.file + ")" : ""}`;
+  else if (row.event_type === "waiting_return_blocked") extra = ` — ${d.count ?? "?"} من ${d.total ?? "?"}`;
   else if (row.event_type === "file_generated") extra = ` (${d.kind === "quantities" ? "كميات" : "أسعار"}${d.count != null ? " · " + d.count : ""})`;
   return { ic: (ICO[m.ic] ? ic(m.ic, m.cl) : m.ic), text: m.t + extra };   // حلّ المفتاح لأيقونة SVG (أو نصّ ↩/•)
 }
@@ -6209,6 +6215,24 @@ function buildZidDbRows() {
   return out;
 }
 
+// ===== صمّام حذف مرآة زد: الملف الجديد «حقيقة كاملة» فيُحذف كل غائب عنه — ملف جزئيّ يمحو المرآة بصمت =====
+// المقارنة على القيمة الدقيقة (لا تدوير) ＋ أرضية عدد (حذف بضعة منتجات طبيعيّ). «إلغاء» ⇒ لا كتابة إطلاقاً.
+const ZID_DEL_PCT = 5, ZID_DEL_FLOOR = 10;
+function zidDeleteGateOk(delCount, existCount, newCount, examples) {
+  if (!existCount || delCount < ZID_DEL_FLOOR) return true;
+  const exact = (delCount / existCount) * 100;
+  if (exact <= ZID_DEL_PCT) return true;
+  const pct = Math.round(exact * 10) / 10;
+  return confirm(
+    `توقّف: ملف زد الجديد سيحذف ${delCount} منتجاً من مرآة القاعدة (${pct}%).\n\n` +
+    `في القاعدة الآن: ${existCount} منتجاً\n` +
+    `في الملف الجديد: ${newCount} منتجاً\n` +
+    (examples && examples.length ? `أمثلة مما سيُحذف: ${examples.join(" · ")}\n` : "") +
+    `\nالحدّ الطبيعيّ ${ZID_DEL_PCT}%. نقصٌ بهذا الحجم يعني غالباً تصديراً جزئيّاً أو مفلتراً أو ملفّاً آخر.\n` +
+    `إن لم تحذف هذه المنتجات من زد عمداً فألغِ وأعِد «تصدير المنتجات» كاملاً.\n\n` +
+    `«موافق» = احذفها واعتمد الملف · «إلغاء» = لا يُكتب شيء وتبقى بيانات زد السابقة.`
+  );
+}
 // مزامنة كاملة للقاعدة من stData الحالي: upsert للكل + حذف الغائب + تحديث الميتا
 async function syncZidToDB() {
   const rows = buildZidDbRows();
@@ -6216,6 +6240,8 @@ async function syncZidToDB() {
   const existing = (await db.zidProducts.getAllSkus()).map(String), existSet = new Set(existing);
   const toDelete = existing.filter(s => !newSet.has(s));
   const added = newSkus.filter(s => !existSet.has(s)).length, updated = newSkus.length - added;
+  // الصمّام يسبق أيّ كتابة (upsert/حذف/ميتا) — الإلغاء يترك القاعدة كما هي تماماً
+  if (!zidDeleteGateOk(toDelete.length, existing.length, newSkus.length, toDelete.slice(0, 5))) return { cancelled: true, wouldDelete: toDelete.length, existing: existing.length, total: newSkus.length };
   const setMsg = (cls, t) => { const el = document.getElementById("zidSyncMsg"); if (el) { el.style.display = "block"; el.className = "zid-sync-msg" + (cls ? " " + cls : ""); el.innerHTML = t; } };
   setBusy("zidSyncMsg", true);
   try {
@@ -6278,6 +6304,25 @@ async function useZidFromDB() {
   if (btn) { btn.disabled = false; btn.textContent = old || "✓ استخدمها للمطابقة"; }
 }
 
+// ملف زد المقبول = «تصدير المنتجات» الكامل: المطابقة تقرأ هذه الأعمدة، وملف الأسعار يُبنى ببنية التصدير كاملةً.
+const ZID_REQUIRED_COLS = ["sku", "name_ar", "price", "quantity", "published", "has_variants"];
+const ZID_MIN_COLS = 60;   // التصدير الكامل ~76 عموداً؛ الهامش يحتمل تغيّر زد لبضعة أعمدة ويرفض التصديرات الجزئيّة
+function zidFileError(header, fileName) {
+  const cols = (header || []).filter(Boolean), missing = ZID_REQUIRED_COLS.filter(c => !header.includes(c));
+  if (!missing.length && cols.length >= ZID_MIN_COLS) return null;
+  const inv = detectInvCols(header).found;
+  const hint = (inv.qty && !header.includes("sku")) ? "يبدو ملف مخزن (مستودع/فرع) — ارفعه في بطاقة موقعه لا هنا."
+    : (cols.length <= 6 && header.includes("sku")) ? "يبدو ملف «تحديث الكميات» أو تصديراً مختصراً، لا «تصدير المنتجات» الكامل."
+    : "يبدو تصديراً جزئيّاً أو معدَّل الأعمدة.";
+  const shown = cols.slice(0, 20).map(esc).join(" · ") + (cols.length > 20 ? " …" : "");
+  return `رُفض ملف متجر زد — ${esc(fileName)}\n` +
+    (missing.length ? `لم أجد عمود: ${missing.join(" · ")}.\n` : "") +
+    `عدد الأعمدة: ${cols.length} (المطلوب ${ZID_MIN_COLS} فأكثر — التصدير الكامل نحو 76).\n` +
+    `${hint}\n` +
+    `الأعمدة المقروءة: ${shown}\n` +
+    `المطلوب: ملف «تصدير المنتجات» الكامل من زد، وفيه: ${ZID_REQUIRED_COLS.join(" · ")}.\n` +
+    `الملف لم يُحفظ ولم يُستعمل — بيانات زد السابقة كما هي.`;
+}
 async function onStore(inp) {
   const f = inp.files[0]; if (!f) return;
   showErr(""); document.getElementById("result").style.display = "none";
@@ -6286,12 +6331,9 @@ async function onStore(inp) {
     const sheetName = wb.SheetNames.includes("Products") ? "Products" : wb.SheetNames[0];
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
     const header = rows[0].map(h => String(h).trim());
-    if (!header.includes("sku")) {   // حماية الرفع: عمود sku الجوهري مفقود ⇒ رفض في البطاقة، بلا اعتماد (بيانات زد السابقة كما هي)
-      const cols = header.filter(Boolean); const shown = cols.slice(0, 20).map(esc).join(" · ") + (cols.length > 20 ? " …" : "");
-      showUploadReject("stStatus", "stCard",
-        `رُفض ملف متجر زد — ${esc(f.name)}\nلم أجد عمود: sku.\nالأعمدة المقروءة: ${shown}\nالاسم المقبول: sku (عمود تصدير المنتجات من زد)\nالملف لم يُحفظ ولم يُستعمل — بيانات زد السابقة كما هي.`);
-      inp.value = ""; return;
-    }
+    // حماية الرفع: ملف زد يجب أن يكون «تصدير المنتجات» الكامل — عمود جوهريّ مفقود أو أعمدة قليلة ⇒ رفض في البطاقة، بلا اعتماد ولا كتابة
+    { const zerr = zidFileError(header, f.name); if (zerr) { showUploadReject("stStatus", "stCard", zerr); logUploadReject("zid", f.name, "zid_file_incomplete", { cols: header.filter(Boolean).length }); inp.value = ""; return; } }
+    const prevZid = { full: stDataFull, source: zidSource, synced: zidSyncedAt };   // للتراجع إن أُلغي صمّام الحذف
     setStData({ sheetName, rows, header });   // يطبّق الاستبعاد على stData
     zidSource = "file"; zidSyncedAt = Date.now();   // ملف طازج ⇒ غير قديم
     rebuildFamilyIndex();   // فهرس العائلة الموحّد من ترتيب الملف
@@ -6303,6 +6345,14 @@ async function onStore(inp) {
     if (dbOnline && sb) {
       try {
         const r = await syncZidToDB();
+        if (r.cancelled) {   // أُلغي صمّام الحذف ⇒ لا كتابة، والجلسة تعود لبيانات زد السابقة (لا مطابقة على ملف لم يُعتمَد)
+          setStData(prevZid.full); zidSource = prevZid.source; zidSyncedAt = prevZid.synced; zidIndexCache = null; rebuildFamilyIndex();
+          showUploadReject("stStatus", "stCard", `أُلغي ملف متجر زد — ${esc(f.name)}\nكان سيحذف ${r.wouldDelete} منتجاً من ${r.existing} في القاعدة (الملف فيه ${r.total}).\nلم يُكتب شيء — بيانات زد السابقة كما هي.\nأعِد «تصدير المنتجات» كاملاً من زد ثم ارفعه.`);
+          if (sm) sm.style.display = "none";
+          logUploadReject("zid", f.name, "zid_delete_gate", { would_delete: r.wouldDelete, existing: r.existing, total: r.total });
+          if (typeof runZdQuery === "function") runZdQuery();
+          inp.value = ""; return;
+        }
         if (sm) { sm.style.display = "block"; sm.className = "zid-sync-msg ok"; sm.innerHTML = `✓ مزامنة القاعدة: جديد <b>${r.added}</b> · محدَّث <b>${r.updated}</b> · حُذف <b>${r.deleted}</b> — الإجمالي ${r.total} صنف`; }
         updateZidPanel();
       } catch (e) {
@@ -6384,6 +6434,27 @@ function showUploadReject(statusId, cardId, msg) {
   const s = document.getElementById(statusId); if (s) { s.className = "ustatus rejected"; s.textContent = msg; }
   const c = document.getElementById(cardId); if (c) { c.classList.remove("ok"); c.classList.add("rejected"); }
 }
+// ===== حراسة «الملف في الخانة الخطأ» (حادثة 2026-12-26: تصدير زد رُفع في خانة المستودع) =====
+// بصمة تصدير زد: عمود sku ＋ أحد أعمدة زد الحصريّة بأسمائها الحرفيّة — ملفّات المخزن رؤوسها عربيّة فلا تحملها.
+const ZID_SIG_COLS = ["name_ar", "has_variants", "published"];
+function zidExportHead(headers) {
+  const h = (headers || []).map(x => String(x == null ? "" : x).trim().toLowerCase());
+  return h.includes("sku") && ZID_SIG_COLS.some(c => h.includes(c));
+}
+// رسالة رفض ملف زد في خانة مخزن (ماذا · لماذا · ما العمل) — وإلا null
+function wrongSlotError(headers, fileName, fileLabel) {
+  if (!zidExportHead(headers)) return null;
+  const cols = (headers || []).filter(Boolean), sig = ZID_SIG_COLS.filter(c => cols.map(x => String(x).trim().toLowerCase()).includes(c));
+  return `رُفض الملف — ${esc(fileName)}\n` +
+    `هذا ملف تصدير متجر زد، لا ملف ${fileLabel}: وجدتُ فيه أعمدة زد (sku · ${sig.join(" · ")}) وعدد أعمدته ${cols.length}.\n` +
+    `لو قُبل لحُذفت أصناف ${fileLabel} واستُبدلت بمنتجات زد، ولتضاعفت الضريبة على أسعارها.\n` +
+    `ارفعه في بطاقة «متجر زد»، وارفع هنا ملف ${fileLabel} الصادر من نظام المخزون.\n` +
+    `الملف لم يُحفظ ولم يُستعمل — المخزن السابق كما هو.`;
+}
+// تسجيل الرفض في سجلّ النشاط (غير حاجب) — أثر يُراجَع لاحقاً: من رفع ماذا في أيّ خانة ولماذا رُفض
+function logUploadReject(slot, fileName, reason, extra) {
+  logActivity("upload_rejected", null, Object.assign({ slot, file: fileName || "", reason }, extra || {}));
+}
 function invLooksHeader(first) { return first.map(normHead).some(x => /رقم|كود|اسم|كميه|سعر|سامل|قبل|code|name|qty|quantity|price|barcode|باركود/.test(x)); }
 function parseInvRows(aoa) {
   if (!aoa || !aoa.length) return [];
@@ -6425,7 +6496,8 @@ async function onMergeWh(inp) {
   try {
     const { list, header, headers, colMap } = await readInvFileFull(f);
     // حماية الرفع: رأس موجود لكن عمود جوهري غير مكتشَف ⇒ رفض صريح في البطاقة، بلا اعتماد ولا كتابة (المخزن السابق كما هو)
-    if (header && header.length) { const err = invColError(colMap, headers, f.name, "المستودع"); if (err) { showUploadReject("whStatus", "whCard", err); inp.value = ""; return; } }
+    { const ws = wrongSlotError(headers, f.name, "المستودع"); if (ws) { showUploadReject("whStatus", "whCard", ws); logUploadReject("wh", f.name, "zid_export_in_inventory_slot", { cols: headers.length }); inp.value = ""; return; } }   // ملف زد في خانة المستودع ⇒ رفض قبل أي اعتماد أو كتابة
+    if (header && header.length) { const err = invColError(colMap, headers, f.name, "المستودع"); if (err) { showUploadReject("whStatus", "whCard", err); logUploadReject("wh", f.name, "missing_columns"); inp.value = ""; return; } }
     if (!list.length) throw new Error("لا أصناف صالحة في الملف");
     invHeaderDbg.wh = { headers, colMap };   // للتشخيص ?debug
     const aggWh = aggregateInv(list, "wh");   // تجميع بالكود (جمع الكمية) — يطابق منطق الدمج داخل الملف
@@ -6458,7 +6530,8 @@ async function onMergeBranch(inp) {
   const brName = (invBranches.find(b => b.id === branchId) || {}).name || "فرع";
   try {
     const { list, header, headers, colMap } = await readInvFileFull(f);
-    if (header && header.length) { const err = invColError(colMap, headers, f.name, `الفرع «${brName}»`); if (err) { reject(err); return; } }
+    { const ws = wrongSlotError(headers, f.name, `الفرع «${brName}»`); if (ws) { reject(ws); logUploadReject("branch", f.name, "zid_export_in_inventory_slot", { cols: headers.length, location: branchId }); return; } }   // ملف زد في خانة فرع ⇒ رفض
+    if (header && header.length) { const err = invColError(colMap, headers, f.name, `الفرع «${brName}»`); if (err) { reject(err); logUploadReject("branch", f.name, "missing_columns", { location: branchId }); return; } }
     if (!list.length) throw new Error("لا أصناف صالحة في الملف");
     invHeaderDbg.branch = { headers, colMap };   // للتشخيص ?debug
     const agg = aggregateInv(list, "branch");
@@ -6519,7 +6592,8 @@ async function onMergeSalesBranch(inp) {
   try {
     const { list, header, headers, colMap } = await readInvFileFull(f);
     // 🚨 رؤوس مختلفة ⇒ رفض صريح (لا تخمين تعيين) — نفس حارس رفع المخزون
-    if (header && header.length) { const err = invColError(colMap, headers, f.name, `الفرع «${locName}»`); if (err) { reject(err); return; } }
+    { const ws = wrongSlotError(headers, f.name, `الفرع «${locName}»`); if (ws) { reject(ws); logUploadReject("xbranch", f.name, "zid_export_in_inventory_slot", { cols: headers.length, location: code }); return; } }   // ملف زد في خانة فرع ⇒ رفض
+    if (header && header.length) { const err = invColError(colMap, headers, f.name, `الفرع «${locName}»`); if (err) { reject(err); logUploadReject("xbranch", f.name, "missing_columns", { location: code }); return; } }
     if (!list.length) throw new Error("لا أصناف صالحة في الملف");
     const agg = aggregateInv(list, "branch");
     if (!vatDoubleCheck(f.name, colMap, agg, `الفرع «${locName}»`)) { showToast("أُلغي الرفع — الفرع السابق كما هو."); inp.value = ""; return; }
@@ -6661,6 +6735,22 @@ function invVisible() { const s = document.getElementById("page-inventory"); ret
 // خطاف الرفع (الدفعة ج، البنود ٢/٣): يمرّ على أصناف الانتظار مقابل أكواد المخزن الحالية عند كل بناء للمخزن.
 //  · عاد كوده للمخزن  ⇒ خروج من الانتظار (محلي + قاعدة) + وسم «توفّر» ⇒ «يحتاج قرار» بلا مطابقة تلقائية (البند ٣). يعمل دائماً (حالة، لا رفع).
 //  · ما زال غائباً + **رفع ملف فعلي** ⇒ missed_rounds++ (عدّ الرفعات الغائبة — البند ٢). محكوم بعَلَم الرفع فلا يتضخّم كل جلسة.
+// ===== صمّام العودة الجماعيّة من «غير متوفر» (حادثة 2026-12-26: ملف خاطئ أخرج 838 من 895 وحذفها من القاعدة) =====
+// عودة بضعة أصناف طبيعيّة؛ عودة خُمس القائمة دفعةً تعني غالباً مخزناً خاطئاً. المقارنة على القيمة الدقيقة ＋ أرضية عدد.
+const WAIT_RETURN_PCT = 20, WAIT_RETURN_FLOOR = 20;
+function waitReturnGateOk(n, total, examples) {
+  if (!total || n < WAIT_RETURN_FLOOR) return true;
+  const exact = (n / total) * 100;
+  if (exact <= WAIT_RETURN_PCT) return true;
+  const pct = Math.round(exact * 10) / 10;
+  return confirm(
+    `توقّف: ${n} صنفاً من ${total} في «غير متوفر» (${pct}%) ظهرت أكوادها في المخزن دفعةً واحدة.\n\n` +
+    (examples && examples.length ? `أمثلة: ${examples.join(" · ")}\n\n` : "") +
+    `العودة الطبيعيّة بضعة أصناف في الرفعة. عودة بهذا الحجم تعني غالباً أن ملفّاً خاطئاً رُفع في خانة المخزن.\n` +
+    `لو تابعتَ: تُحذف هذه الأصناف من «غير متوفر» نهائياً وتعود إلى «يحتاج ربط».\n\n` +
+    `«موافق» = نعم وصلت البضاعة فعلاً، أخرِجها · «إلغاء» = أبقِ «غير متوفر» كما هي.`
+  );
+}
 function processWaitingOnUpload() {
   const uploaded = whWasUploaded; whWasUploaded = false;   // العدّ (missed) لرفع الملف فقط؛ العودة تُكتشَف دائماً
   reappearedSet = new Set();                               // يُعاد حسابه لهذا المخزن
@@ -6680,6 +6770,14 @@ function processWaitingOnUpload() {
       missedBump.push({ zid_sku: meta.sku, missed_rounds: meta.missed });
     }
   });
+  // صمّام العودة الجماعيّة: يسبق الحذف المحلّي **وحذف القاعدة** — «إلغاء» يُبقي «غير متوفر» كما هي تماماً
+  if (!waitReturnGateOk(reappeared.length, waitingSet.size, reappeared.slice(0, 5).map(r => r.sku))) {
+    logActivity("waiting_return_blocked", null, { count: reappeared.length, total: waitingSet.size });
+    reappearedSet = new Set(); lastReactivated = [];
+    showToast(`أُبقيت «غير متوفر» كما هي (${waitingSet.size}) — راجع ملف المخزن المرفوع.`);
+    if (missedBump.length && dbOnline && sb) db.waiting.bumpMeta(missedBump).catch(e => console.warn("waiting missed bump:", e));
+    return;
+  }
   reappeared.forEach(r => { waitingSet.delete(r.skuN); waitingMeta.delete(r.skuN); });   // خروج من الانتظار محلياً (والقاعدة أدناه)؛ run يوجّهها إلى «يحتاج قرار» بوسم «توفّر»
   lastReactivated = reappeared;                            // للّافتة (renderReactivated)
   if (reappeared.length && dbOnline && sb) db.waiting.bulkRemove(reappeared.map(r => r.sku)).catch(e => console.warn("waiting reappear remove:", e));

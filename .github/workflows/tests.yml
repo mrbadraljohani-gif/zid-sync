@@ -104,6 +104,16 @@ jobs:
         run: node tests/perf/inv-upload-fullpath.mjs --broken
       - name: المسار الكامل للرفع — الكود والسعر (القيمة) يصلان bulkUpsert بالرؤوس الحقيقية
         run: node tests/perf/inv-upload-fullpath.mjs
+      - name: Self-check — حراسات الرفع ترسب بتعطيل بصمة زد
+        run: node tests/perf/upload-guards.mjs --broken
+      - name: Self-check — حراسات الرفع ترسب بتعطيل فحص ملف زد
+        run: node tests/perf/upload-guards.mjs --broken-zid
+      - name: Self-check — حراسات الرفع ترسب بتعطيل صمّام حذف المرآة
+        run: node tests/perf/upload-guards.mjs --broken-del
+      - name: Self-check — حراسات الرفع ترسب بتعطيل صمّام العودة الجماعيّة
+        run: node tests/perf/upload-guards.mjs --broken-wait
+      - name: حراسات الرفع (G-UPLOAD-GUARDS) — ملف زد في خانة مخزن · ملف زد الكامل فقط · صمّام حذف المرآة · صمّام العودة الجماعيّة
+        run: node tests/perf/upload-guards.mjs
       - name: Self-check — حارس عزل الفرع (G1) يرسب بإزالة تحجيم الحذف
         run: node tests/perf/inv-branch-isolation.mjs --broken
       - name: G1 (دفعة ١أ) — رفع فرع يحذف داخل نطاقه فقط ولا يمسّ فرعاً آخر (عزل)

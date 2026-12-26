@@ -37,6 +37,8 @@ function arrowConstSrc(name) {   // const NAME = v => { ... };
   return script.slice(m.index, i) + ";";
 }
 const normCodeSrc = arrowConstSrc("normCode");
+// الخطاف صار يمرّ بصمّام العودة الجماعيّة (waitReturnGateOk) — تابع جديد يُستخرَج معه (تحت أرضيّته هنا فلا يسأل)
+const gateSrc = ((script.match(/const WAIT_RETURN_PCT = [^\n]+;/) || [])[0] || (() => { throw new Error("لم يُوجد WAIT_RETURN_PCT"); })()) + "\n" + fnSrc("waitReturnGateOk");
 const baseOfSrc = (script.match(/const baseOf = [^\n]+;/) || [])[0] || (() => { throw new Error("لم يُوجد baseOf"); })();
 
 // بيئة مُحاكاة: 111 عاد كوده (موجود في المخزن) · 222 ما زال غائباً (missed=2) · 333 غائب (missed=0)
@@ -57,7 +59,7 @@ function makeCtx(uploaded) {
     db: { waiting: { bumpMeta: rows => { bumped.push(...rows); return Promise.resolve(); }, bulkRemove: skus => { removed.push(...skus); return Promise.resolve(); } } },
     console,
   };
-  const run = new Function("ctx", `with (ctx) {\n${normCodeSrc}\n${baseOfSrc}\n${hookSrc}\nprocessWaitingOnUpload();\n}`);
+  const run = new Function("ctx", `with (ctx) {\n${normCodeSrc}\n${baseOfSrc}\n${gateSrc}\n${hookSrc}\nprocessWaitingOnUpload();\n}`);
   run(ctx);
   return { ctx, bumped, removed };
 }
