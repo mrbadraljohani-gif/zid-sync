@@ -757,6 +757,9 @@
   /* غير المالك: الربط صلاحية المالك (requireOwner ＋ RLS هما الحاجز؛ هذا إعلان بصري).
      كان يستهدف #bindAllBtn المحذوف فمات الأثر — الآن على الأزرار الحيّة وقت الرسم. */
   body.nonowner [data-owner-only] { opacity: .5; }
+  /* مسار الإكسل الاحتياطيّ (رفع تصدير زد ＋ ملفّا الكميات/الأسعار) للمالك فقط — قائمة مسموح: بلا body.is-owner مخفيّ (ومنه الدور غير المحمَّل) */
+  body:not(.is-owner) .owner-fallback { display: none !important; }
+  .zid-auto-note { color: var(--muted); font-size: 13px; margin: 6px 0 10px; }
   .login-box .btn-run { width: 100%; margin-top: 6px; height: 46px; }
   /* زرّ الإجراء الرئيسي في الرئيسية: عرض مضبوط وموسّط بدل امتداد كامل الحاوية */
   #runBtn { width: 60%; min-width: 280px; margin-inline: auto; }
@@ -1923,7 +1926,7 @@
       <input type="checkbox" id="zfbChk" onchange="setZeroFirstBatch(this.checked)">
       <span><b>دفعة تصفير أولى (مرة واحدة)</b><span class="zfb-sub">كل «غير متوفر» يدخل ملف الكميات بصفر وملف الأسعار بـ«غير منشور» — حتى لو كانت المرآة تقول ذلك. الآباء بقاعدة الإجماع. يعود غير مفعّل عند إعادة تحميل الصفحة.</span></span>
     </label>
-    <div class="dl-row">
+    <div class="dl-row owner-fallback">
       <a class="dl-card" id="dlQty" download="zid_quantities_update.xlsx">
         <span class="dl-ic"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20.5h14"/></svg></span>
         <span class="dl-main"><span class="dl-title">ملف الكميات · <b id="qtyN">0</b> صنف</span><span class="dl-sub">استيراد في زد ← تحديث كميات المنتجات الحالية فقط</span></span>
@@ -2114,7 +2117,8 @@
         </div>
         <button type="button" class="btn-run sm" id="useDbBtn" onclick="useZidFromDB()">✓ استخدمها للمطابقة</button>
       </div>
-      <label class="upload block" id="stCard">
+      <p class="zid-auto-note" id="zidAutoNote">منتجات زد تُحدَّث في القاعدة آلياً كل 12 ساعة (4 ص و4 م) — لا حاجة لرفع ملف التصدير.</p>
+      <label class="upload block owner-fallback" id="stCard">
         <input type="file" accept=".xlsx,.xls,.csv" onchange="onStore(this)">
         <div class="utitle" id="stTitle">تصدير المنتجات من زد</div>
         <div class="hint" id="stHint">من لوحة زد: المنتجات ← تصدير</div>
@@ -2356,7 +2360,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "13c3cb8";
+const APP_VERSION = "3809936";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3363,6 +3367,7 @@ async function loadMyRole() {
 function applyRoleUI() {
   const owner = isOwner(), mkt = myRole === "marketing";
   document.body.classList.toggle("nonowner", myRole != null && !owner);
+  document.body.classList.toggle("is-owner", owner);   // يُظهر مسار الإكسل الاحتياطيّ (.owner-fallback) للمالك وحده
   // رؤية الروابط لكل دور: marketing = المبيعات فقط · admin/viewer = الكل عدا المبيعات ومستخدم جديد · owner = الكل
   document.querySelectorAll(".side-link").forEach(a => {
     const pg = a.dataset.page;
@@ -6375,6 +6380,7 @@ function zidFileError(header, fileName) {
 }
 async function onStore(inp) {
   const f = inp.files[0]; if (!f) return;
+  if (myRole != null && !isOwner()) { inp.value = ""; showToast("🔒 رفع تصدير زد للمالك فقط — منتجات زد تُحدَّث آلياً"); return; }   // مسار احتياطيّ للمالك (الواجهة تخفي البطاقة؛ هذا دفاع ثانٍ)
   showErr(""); document.getElementById("result").style.display = "none";
   try {
     const wb = await readWB(f);
