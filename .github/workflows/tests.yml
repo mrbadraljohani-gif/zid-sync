@@ -114,6 +114,14 @@ jobs:
         run: node tests/perf/upload-guards.mjs --broken-wait
       - name: حراسات الرفع (G-UPLOAD-GUARDS) — ملف زد في خانة مخزن · ملف زد الكامل فقط · صمّام حذف المرآة · صمّام العودة الجماعيّة
         run: node tests/perf/upload-guards.mjs
+      - name: Self-check — حارس إلزام التحديث يرسب بتعطيل مقارنة token
+        run: node tests/perf/force-update.mjs --broken
+      - name: Self-check — حارس إلزام التحديث يرسب بتعطيل فحص النسخة
+        run: node tests/perf/force-update.mjs --broken-ver
+      - name: Self-check — حارس إلزام التحديث يرسب بإزالة حارس الحلقة
+        run: node tests/perf/force-update.mjs --broken-loop
+      - name: إلزام الجميع بالتحديث (G-FORCE-UPDATE) — token جديد ⇒ تحديث بلا حلقة · خروج لغير المُصدِر · الزرّ للمالك
+        run: node tests/perf/force-update.mjs
       - name: Self-check — حارس عزل الفرع (G1) يرسب بإزالة تحجيم الحذف
         run: node tests/perf/inv-branch-isolation.mjs --broken
       - name: G1 (دفعة ١أ) — رفع فرع يحذف داخل نطاقه فقط ولا يمسّ فرعاً آخر (عزل)

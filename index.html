@@ -770,6 +770,10 @@
   .offline-bar { padding: 8px 16px; margin-bottom: 12px; border-radius: 10px; text-align: center; background: color-mix(in srgb, var(--danger) 8%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); color: var(--danger); font-weight: 700; font-size: 12.5px; line-height: 1.6; }   /* حضور أخفت — الشدّة في النصّ لا الخلفية */
   /* شريط «نسخة جديدة متاحة» (فشل جلب صامت · إغلاق للجلسة فقط) */
   .version-bar { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 9px 18px; background: color-mix(in srgb, var(--info) 12%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--info) 40%, transparent); color: var(--info); font-weight: 700; font-size: 13px; }
+  .force-overlay { z-index: 500; }
+  .force-overlay .off-box .hint { white-space: pre-line; color: var(--text); }
+  .force-note { margin: 8px 2px 0; }
+  .force-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 2px; }
   .version-bar .vb-ver { font-family: var(--mono); color: var(--text); }
   .version-bar .vb-close { background: none; border: 1px solid color-mix(in srgb, var(--info) 40%, transparent); color: var(--info); border-radius: 8px; cursor: pointer; padding: 2px 9px; font: inherit; font-size: 12px; }
   .version-bar .vb-close:hover { background: color-mix(in srgb, var(--info) 14%, transparent); }
@@ -2316,6 +2320,15 @@
   </div>
 </div>
 
+<!-- إلزام التحديث: يحجب الواجهة حتى تُحمَّل النسخة المطلوبة (لا إغلاق) -->
+<div id="forceOverlay" class="login-overlay force-overlay" style="display:none" role="alertdialog" aria-modal="true" aria-labelledby="forceTitle" aria-describedby="forceText">
+  <div class="off-box">
+    <div class="off-title" id="forceTitle">تحديث مطلوب</div>
+    <p class="hint" id="forceText"></p>
+    <button type="button" class="btn-run sm" id="forceReloadBtn" onclick="forceReloadNow()">حدّث الآن</button>
+  </div>
+</div>
+
 <!-- لوحة زيادة سعر المتغير -->
 <div id="offOverlay" class="off-overlay" style="display:none" onclick="if(event.target===this)closeOffset()">
   <div class="off-box">
@@ -2335,7 +2348,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "1120e74";
+const APP_VERSION = "b3d054e";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -2471,6 +2484,11 @@ const db = {
   settings: {
     async getAll() { const { data, error } = await sb.from("app_settings").select("key,value,updated_at,updated_by"); if (error) throw error; return data || []; },
     async set(key, v) { const { error } = await sb.from("app_settings").upsert({ key: String(key), value: { v } }, { onConflict: "key" }); if (error) throw error; },
+  },
+  // إلزام التحديث (app_broadcast): صفّ لكل نطاق — scope='all' للجميع أو معرّف مستخدم بعينه. RLS: يقرأ كلٌّ صفّ 'all' وصفّه · كتابة owner فقط. issued_at/issued_by يختمهما trigger.
+  broadcast: {
+    async get(uid) { const { data, error } = await sb.from("app_broadcast").select("scope,token,required_version,signout,issued_at,issued_by").in("scope", ["all", String(uid)]); if (error) throw error; return data || []; },
+    async push(row) { const { error } = await sb.from("app_broadcast").upsert({ scope: String(row.scope), token: String(row.token), required_version: row.required_version || null, signout: !!row.signout }, { onConflict: "scope" }); if (error) throw error; },
   },
   // استبعاد من المطابقة (excluded_skus فرديّ + excluded_rules بادئات) — المصدر الوحيد، RLS owner+admin
   excluded: {
@@ -3266,7 +3284,11 @@ async function renderUsers() {
   card.style.display = "";
   const titleH = `<h3 class="audit-title"><svg class="ico inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M17 7.5h4M19 5.5v4"/></svg> المستخدمون الحاليون</h3>`;
   if (!(dbOnline && sb)) { card.innerHTML = titleH + `<div class="hint" style="padding:10px">غير متصل بالقاعدة.</div>`; return; }
-  card.innerHTML = titleH + `<div class="twrap" id="usersTbl"><div class="hint" style="padding:10px">جارٍ التحميل…</div></div>`;
+  // إلزام التحديث للجميع (رأس البطاقة) — ولمستخدم بعينه من أزرار صفّه
+  const forceH = `<div class="force-actions"><button type="button" class="mini-btn danger" onclick="pushForceUpdate()">سجّل خروج الجميع</button></div>` +
+    `<p class="hint mini force-note">بعد نشر تعديل: يُسجَّل خروج كل مستخدم غيرك خلال ثلاث دقائق (وفوراً عند فتح الأداة أو العودة إلى تبويبها) فيدخل من جديد على آخر نسخة. ولمستخدم واحد استعمل زرّ صفّه.</p>` +
+    `<p id="forceMsg" class="hint mini force-note" aria-live="polite">${esc(forceLastMsg)}</p>`;
+  card.innerHTML = titleH + forceH + `<div class="twrap" id="usersTbl"><div class="hint" style="padding:10px">جارٍ التحميل…</div></div>`;
   let rows = [];
   try { rows = await db.activity.userDirectory(); }   // نفس rpc user_directory_list() (owner فقط) — يُرجع id·email·role·created_at·last_sign_in_at·email_confirmed_at
   catch (e) { const h = document.getElementById("usersTbl"); if (h) h.innerHTML = `<div class="hint" style="padding:10px">تعذّر تحميل المستخدمين: ${esc(e && e.message ? e.message : String(e))}</div>`; return; }
@@ -3283,12 +3305,14 @@ async function renderUsers() {
     const roleCtl = u.role === "owner" ? "" : `<span class="seg usr-seg" role="radiogroup" aria-label="تغيير صلاحية ${esc(u.email || "")}">` +
       USERS_ROLE_OPTS.map(([v, l]) => `<button type="button" role="radio" aria-checked="${u.role === v}" class="chip${u.role === v ? " on" : ""}" onclick="changeUserRole('${esc(u.id)}','${v}','${esc(em)}')">${l}</button>`).join("") + `</span>`;
     const resetBtn = `<button type="button" class="mini-btn" onclick="sendResetLink('${esc(em)}')">إرسال رابط إعادة التعيين</button>`;
+    const isMe = !!(authSession && authSession.user && authSession.user.id === u.id);   // صفّ المالك نفسه بلا زرَّي الإلزام (يحدّث صفحته بنفسه)
+    const forceBtns = isMe ? "" : `<button type="button" class="mini-btn danger" onclick="pushForceUpdate('${esc(u.id)}','${esc(em)}')">سجّل خروجه</button>`;
     return `<tr>
       <td class="usr-email" dir="ltr">${esc(u.email || "—")}</td>
       <td>${roleBadge}</td>
       <td><span class="usr-seen" title="${esc(loginTip)}">${activeDot}${esc(lastSeen)}</span></td>
       <td>${statusBadge}</td>
-      <td class="usr-actions">${roleCtl}${resetBtn}</td>
+      <td class="usr-actions">${roleCtl}${resetBtn}${forceBtns}</td>
     </tr>`;
   }).join("");
   const host = document.getElementById("usersTbl"); if (!host) return;
@@ -3834,6 +3858,7 @@ const ACT_META = {
   unpublished: { ic: "ban", cl: "ico-bad", t: "إخفاء (إلغاء نشر)" }, price_changed: { ic: "info", cl: "ico-info", t: "تغيّر السعر" },
   returned_stock: { ic: "↩", cl: "ico-ok", t: "عاد للمخزن" }, link_added_batch: { ic: "link2", cl: "ico-info", t: "ربط دفعيّ" },
   setting_changed: { ic: "lock", cl: "ico-info", t: "تغيير إعداد مشترك" },   // app_settings (details: key · before · after)
+  force_update: { ic: "refresh", cl: "ico-info", t: "تسجيل خروج إلزاميّ" },   // details: target (all|بريد) · version · signout
   upload_rejected: { ic: "warn", cl: "ico-bad", t: "رفعة مرفوضة" },   // details: slot · file · reason
   waiting_return_blocked: { ic: "warn", cl: "ico-warn", t: "أُوقفت عودة جماعية من «غير متوفر»" },   // details: count · total
 };
@@ -3850,6 +3875,7 @@ function actDescribe(row) {
   let extra = "";
   if (row.event_type === "sync_full" || row.event_type === "warehouse_sync_full" || row.event_type === "branch_sync_full") extra = ` (جديد ${d.added ?? 0} · محدَّث ${d.updated ?? 0} · حُذف ${d.deleted ?? 0})`;
   else if (row.event_type === "link_added" && d.count > 1) extra = ` — ${d.count} صنف`;
+  else if (row.event_type === "force_update") extra = ` — ${d.target && d.target !== "all" ? d.target : "الجميع"} · النسخة ${d.version || "?"}`;
   else if (row.event_type === "upload_rejected") extra = ` — ${UPLOAD_SLOT_LBL[d.slot] || d.slot || ""}: ${UPLOAD_REASON_LBL[d.reason] || d.reason || ""}${d.file ? " (" + d.file + ")" : ""}`;
   else if (row.event_type === "waiting_return_blocked") extra = ` — ${d.count ?? "?"} من ${d.total ?? "?"}`;
   else if (row.event_type === "file_generated") extra = ` (${d.kind === "quantities" ? "كميات" : "أسعار"}${d.count != null ? " · " + d.count : ""})`;
@@ -5208,6 +5234,7 @@ async function loadMappingsFromDB() {
     await loadMyRole();          // دور المستخدم الحالي (owner/admin/viewer) لتجميل الواجهة
     await loadInventoryMeta();    // المرحلة 4: ميتا المخزن (مستودع/فرع) لشريط الجاهزية وبطاقات التحديث
     routeFromHash();             // بعد معرفة الدور: افتح صفحة الـhash المطلوبة (يصحّح «مستخدم جديد» للمالك)
+    checkForceUpdate();          // إلزام المالك بالتحديث (غير حاجب؛ فشله صامت)
   } catch (e) { dbOnline = false; setDbBadge(false, e.message); setOfflineGate(); console.warn("DB load failed:", e); }
 }
 function setDbBadge(ok, extra) {
@@ -9079,6 +9106,81 @@ routeFromHash();               // الإقلاع: افتح صفحة الـhash (
   ["zid-gh-token", "zid-offsets-v1", "zid-waiting-v1", "zid-matched-history-v1", "zid-theme", "zid-excluded-v1"].forEach(k => { try { localStorage.removeItem(k); } catch {} });
   checkAppVersion();   // شريط «نسخة جديدة» (فشل الجلب صامت)
 })();
+
+// ===== إلزام التحديث (app_broadcast) — للجميع أو لمستخدم بعينه =====
+// المالك يضغط الزرّ في جدول «المستخدمون الحاليون» ⇒ صفّ النطاق (all أو معرّف المستخدم) يحمل token جديداً ＋ النسخة المطلوبة
+// (version.txt لحظة الضغط). كل جلسة تفحص صفّ all وصفّها: بعد الدخول · عند العودة للتبويب · كل FORCE_POLL_MS.
+// تغيّر token عن آخر ما رآه هذا الجهاز ⇒ إعادة تحميل (＋خروج إن طُلب)؛ ونسخة الصفحة ≠ المطلوبة ⇒ إعادة تحميل بلا مخبّأ،
+// وبعد محاولتين فاشلتين (تأخّر النشر) حجبٌ بزرّ «حدّث الآن». أوّل مرّة على الجهاز (لا شيء محفوظ) ⇒ يُعتمَد بلا فعل.
+// الجدول غير منشأ/فشل الجلب ⇒ صامت (لا يعطّل الأداة).
+const FORCE_SEEN_KEY = "zid-force-seen", FORCE_TRY_KEY = "zid-force-try", FORCE_POLL_MS = 3 * 60 * 1000, FORCE_MAX_TRIES = 2;
+let forceNavigate = u => location.replace(u);         // نقطة واحدة للتنقّل (يستبدلها الحارس)
+let forceChecking = false, forcePending = false, forceLastMsg = "";
+function forceReloadUrl() { return location.pathname + "?v=" + Date.now() + location.hash; }   // استعلام جديد ⇒ يتجاوز مخبّأ المتصفّح والـCDN
+function forceReloadNow() { try { sessionStorage.removeItem(FORCE_TRY_KEY); } catch (e) {} forceNavigate(forceReloadUrl()); }
+function forceSeenGet() { try { const v = JSON.parse(localStorage.getItem(FORCE_SEEN_KEY) || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; } }
+function forceSeenSet(map) { try { localStorage.setItem(FORCE_SEEN_KEY, JSON.stringify(map)); } catch (e) {} }
+function showForceOverlay(text, withButton) {
+  const ov = document.getElementById("forceOverlay"), tx = document.getElementById("forceText"), bt = document.getElementById("forceReloadBtn");
+  if (!ov) return; if (tx) tx.textContent = text; if (bt) bt.style.display = withButton ? "" : "none";
+  ov.style.display = "flex";
+}
+async function checkForceUpdate() {
+  if (!(sb && authSession && authSession.user) || forceChecking || forcePending) return;
+  forceChecking = true;
+  try {
+    const uid = authSession.user.id;
+    const rows = (await db.broadcast.get(uid)).filter(r => r && r.token && (r.scope === "all" || r.scope === String(uid)));
+    if (!rows.length) return;
+    const seen = forceSeenGet(), next = Object.assign({}, seen || {});
+    const fresh = rows.filter(r => seen !== null && seen[r.scope] !== String(r.token));   // أوّل مرّة (null) ⇒ اعتماد بلا فعل
+    rows.forEach(r => { next[r.scope] = String(r.token); });
+    if (!seen || fresh.length) forceSeenSet(next);
+    const latest = rows.slice().sort((a, b) => String(b.issued_at || "").localeCompare(String(a.issued_at || "")))[0];   // النسخة المطلوبة = آخر أمر
+    const need = latest.required_version ? String(latest.required_version) : "", stale = !!need && need !== APP_VERSION;
+    const newPush = fresh.length > 0;
+    if (!newPush && !stale) { try { sessionStorage.removeItem(FORCE_TRY_KEY); } catch (e) {} return; }
+    forcePending = true;
+    const out = fresh.some(r => r.signout && r.issued_by !== uid);   // المُصدِر نفسه لا يُسجَّل خروجه
+    if (stale) {   // حارس الحلقة: محاولتان تلقائيّتان لكل نسخة مطلوبة ثم حجب بزرّ يدويّ
+      let tries = 0; try { const t = JSON.parse(sessionStorage.getItem(FORCE_TRY_KEY) || "null"); if (t && t.v === need) tries = t.n || 0; } catch (e) {}
+      if (tries >= FORCE_MAX_TRIES && !out) {
+        showForceOverlay(`المالك ألزم بالنسخة ${need}، ونسختك ${APP_VERSION}.\nحاولتُ التحديث ${tries} مرّة وما زالت النسخة القديمة تصل — النشر قد يتأخّر دقائق.\nانتظر دقيقة ثم اضغط «حدّث الآن». الأداة موقوفة حتى تُحمَّل النسخة المطلوبة.`, true);
+        return;
+      }
+      try { sessionStorage.setItem(FORCE_TRY_KEY, JSON.stringify({ v: need, n: tries + 1 })); } catch (e) {}
+    }
+    // بلا رسالة ولا مهلة (طلب بدر): خروج فوريّ ثم إعادة تحميل على آخر نسخة ⇒ يرى المستخدم شاشة الدخول مباشرةً
+    if (out) { try { await doLogout(); } catch (e) { console.warn("force signout:", e); } }
+    forceNavigate(forceReloadUrl());
+  } catch (e) { console.warn("force-update check:", e); }
+  finally { forceChecking = false; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkForceUpdate(); });
+setInterval(() => { if (document.visibilityState === "visible") checkForceUpdate(); }, FORCE_POLL_MS);
+// زرّ المالك (جدول «المستخدمون الحاليون»): userId فارغ ⇒ الجميع · وإلا ذلك المستخدم وحده. دائماً تسجيل خروج ＋ إعادة تحميل
+// على آخر نسخة (المالك المُصدِر لا يُسجَّل خروجه). القاعدة ترفض غير المالك (RLS).
+async function pushForceUpdate(userId, email) {
+  const signout = true;
+  const say = t => { forceLastMsg = t; const m = document.getElementById("forceMsg"); if (m) m.textContent = t; };
+  if (myRole !== "owner") { showToast("🔒 تسجيل خروج المستخدمين صلاحية المالك."); return; }
+  if (!(dbOnline && sb)) { showToast("🔴 غير متصل بالقاعدة."); return; }
+  const scope = userId ? String(userId) : "all", who = userId ? (email || "هذا المستخدم") : "الجميع";
+  let latest = "";
+  try { const r = await fetch("version.txt?t=" + Date.now(), { cache: "no-store" }); if (r.ok) latest = String(await r.text()).trim().split(/\s+/)[0] || ""; } catch (e) {}
+  if (!confirm(`تسجيل خروج ${who}؟\n\n` +
+    (userId ? `يُسجَّل خروجه من كل جهاز مفتوحة عليه الأداة خلال ثلاث دقائق، ويدخل من جديد على آخر نسخة` : `يُسجَّل خروج كل مستخدم غيرك خلال ثلاث دقائق، ويدخل من جديد على آخر نسخة`) +
+    (latest ? ` (${latest}).` : ".") + `\nما لم يُحفظ في صفحته (تحديد · بحث) يضيع.`)) return;
+  const token = Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  try {
+    await db.broadcast.push({ scope, token, required_version: latest, signout });
+    if (!userId) { const m = forceSeenGet() || {}; m.all = token; forceSeenSet(m); }   // هذا الجهاز هو المُصدِر ⇒ لا يُعامَل أمر «الجميع» جديداً عليه
+    logActivity("force_update", null, { version: latest || null, signout: !!signout, target: userId ? (email || String(userId)) : "all" });
+    say(`أُرسل تسجيل خروج ${who} — ${riyadhDateTime(new Date().toISOString())} · النسخة المطلوبة ${latest || "غير محدّدة"}. يصل خلال ثلاث دقائق لمن الأداة مفتوحة عنده.`);
+    showToast(`✓ أُرسل تسجيل خروج ${who}.`);
+    if (!userId && latest && latest !== APP_VERSION) checkForceUpdate();   // صفحة المالك نفسها أقدم ⇒ تُحدَّث
+  } catch (e) { say("✗ لم يُرسَل: " + (e.message || e) + " — إن كان الجدول غير منشأ فنفّذ sql/2026-12-26_app_broadcast.sql أولاً."); }
+}
 
 // يجلب version.txt غير مخبّأ ويقارنه بـAPP_VERSION المحمّل — نسخة مخبّأة قديمة ⇒ شريط. فشل الجلب ⇒ صامت.
 let vbDismissed = false;   // إغلاق للجلسة فقط (لا تخزين دائم — لو نسي التحديث يعود الشريط في الفتحة التالية)
