@@ -2348,7 +2348,7 @@
 
 <script>
 // نسخة الكود — حدّثها يدوياً (آخر commit hash) مع كل commit للتشخيص بين الأجهزة
-const APP_VERSION = "b3d054e";
+const APP_VERSION = "6f9a392";
 // اسم عمود الكميات في نموذج استيراد زد الرسمي — غيّر هذا إذا تغيّر اسم المستودع في زد
 const ZID_QTY_COL = "عبدالله صلاح الجهني للتجارة - كميات";
 // ضريبة القيمة المضافة: تُضاف تلقائياً لأسعار المخزن (المستودع ＋ الفروع) قبل الكتابة في القاعدة — المستخدم يرفع «قبل الضريبة».
@@ -3861,6 +3861,8 @@ const ACT_META = {
   force_update: { ic: "refresh", cl: "ico-info", t: "تسجيل خروج إلزاميّ" },   // details: target (all|بريد) · version · signout
   upload_rejected: { ic: "warn", cl: "ico-bad", t: "رفعة مرفوضة" },   // details: slot · file · reason
   waiting_return_blocked: { ic: "warn", cl: "ico-warn", t: "أُوقفت عودة جماعية من «غير متوفر»" },   // details: count · total
+  zid_auto_sync: { ic: "refresh", cl: "ico-info", t: "مزامنة زد الآليّة" },   // تكتبها الدالّة zid_bot_commit · details: qty_changes · price_changes · publish_changes · new_products · detail_rows
+  zid_auto_sync_stopped: { ic: "warn", cl: "ico-bad", t: "أُوقفت مزامنة زد الآليّة" },   // details: stop_reason
 };
 const UPLOAD_SLOT_LBL = { wh: "المستودع", branch: "فرع", xbranch: "فرع الحراج", zid: "متجر زد" };
 const UPLOAD_REASON_LBL = { zid_export_in_inventory_slot: "ملف زد في خانة مخزن", missing_columns: "أعمدة ناقصة", zid_file_incomplete: "ملف زد ناقص الأعمدة", zid_delete_gate: "حذف واسع من مرآة زد — أُلغي" };
@@ -3878,6 +3880,8 @@ function actDescribe(row) {
   else if (row.event_type === "force_update") extra = ` — ${d.target && d.target !== "all" ? d.target : "الجميع"} · النسخة ${d.version || "?"}`;
   else if (row.event_type === "upload_rejected") extra = ` — ${UPLOAD_SLOT_LBL[d.slot] || d.slot || ""}: ${UPLOAD_REASON_LBL[d.reason] || d.reason || ""}${d.file ? " (" + d.file + ")" : ""}`;
   else if (row.event_type === "waiting_return_blocked") extra = ` — ${d.count ?? "?"} من ${d.total ?? "?"}`;
+  else if (row.event_type === "zid_auto_sync") extra = ` — كميات ${d.qty_changes ?? 0} · أسعار ${d.price_changes ?? 0} · نشر ${d.publish_changes ?? 0} · جديد ${d.new_products ?? 0} · فُحص ${d.detail_rows ?? 0}`;
+  else if (row.event_type === "zid_auto_sync_stopped") extra = ` — ${d.stop_reason || ""}`;
   else if (row.event_type === "file_generated") extra = ` (${d.kind === "quantities" ? "كميات" : "أسعار"}${d.count != null ? " · " + d.count : ""})`;
   return { ic: (ICO[m.ic] ? ic(m.ic, m.cl) : m.ic), text: m.t + extra };   // حلّ المفتاح لأيقونة SVG (أو نصّ ↩/•)
 }
